@@ -1,0 +1,37 @@
+# A pumping current of 100 or less is never valid: calibrating with the pump unplugged ends
+# in the error state (regression test for the fixed wrap-around of I_pump - 100, which
+# accepted every pair with a pumping current below 100).
+
+run 1s
+current 0
+press 5500ms
+run 1s
+press 1200ms                            # pumping current 0
+run 1s
+press 1200ms                            # dry run current 0
+run 1s
+expect nvm iPump 0
+expect nvm iDry 0
+expect state error
+
+# Dry run current above the pumping current
+nvm iPump 50
+nvm iDry 500
+reboot
+run 1s
+expect state error
+
+# Limits: 99 and 100 are refused, 101 is the lowest valid pumping current
+nvm iPump 99
+nvm iDry 0
+reboot
+run 1s
+expect state error
+nvm iPump 100
+reboot
+run 1s
+expect state error
+nvm iPump 101
+reboot
+run 1s
+expect state off

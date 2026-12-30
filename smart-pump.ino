@@ -33,13 +33,13 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  *
- * Version: 3.5.0
- * Date:    July 22, 2026
+ * Version: 3.5.1
+ * Date:    December 30, 2026
  */
 
 #define VERSION_MAJOR 3  // Major version
 #define VERSION_MINOR 5  // Minor version
-#define VERSION_MAINT 0  // Maintenance version
+#define VERSION_MAINT 1  // Maintenance version
 
 
 #include <Arduino.h>
@@ -464,7 +464,8 @@ void nvmWrite (void) {
  * Validate EEPROM data
  */
 void nvmValidate (void) {
-  if (Nvm.iDry >= Nvm.iPump - 100) G.state = G.ERROR_E;
+  // iPump - 100 would wrap around for iPump < 100 (unsigned)
+  if (Nvm.iPump < 100 || Nvm.iDry >= Nvm.iPump - 100) G.state = G.ERROR_E;
   G.iThrDry  = (Nvm.iDry + Nvm.iPump) / 2;
 }
 
