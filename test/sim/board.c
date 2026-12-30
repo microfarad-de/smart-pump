@@ -71,7 +71,7 @@ typedef struct {
 } Output;
 static Output   outputs[OUT_COUNT];
 static const int outBit[OUT_COUNT] = { 0, 1, 2 };  // D8, D9, D10
-static uint8_t  lastDriven;       // port B pins driven high after the previous instruction
+static uint8_t  lastDriven;       // port B outputs that were high after the previous instruction
 
 /* Serial port */
 static char    *serialOut;        // everything the firmware sent, NUL terminated
@@ -171,12 +171,13 @@ static void applyButton (void) {
 
 
 /*
- * Record the edges of the outputs after an instruction. A pin counts as high only if it
- * is driven high (DDRB and PORTB set): a pull-up cannot turn on the MOSFET (R5) or light
- * the LED. The analog inputs follow the outputs.
+ * Record the edges of the outputs after an instruction. A pin counts as high if it is
+ * driven high (DDRB and PORTB set). The MOSFET gate must not have a pull-up either (with
+ * R5 it lifts the gate close to the threshold voltage), so there PORTB alone counts.
+ * The analog inputs follow the outputs.
  */
 static void trackOutputs (void) {
-  uint8_t driven = avr->data[REG_DDRB] & avr->data[REG_PORTB];
+  uint8_t driven = avr->data[REG_PORTB] & (avr->data[REG_DDRB] | (1 << outBit[OUT_PUMP]));
   if (driven == lastDriven) return;
   lastDriven = driven;
   uint64_t c = board_cycle ();

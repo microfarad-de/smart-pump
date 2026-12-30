@@ -54,6 +54,7 @@ FAIL  calibration_timeout.scn (simulated 1516 s in 8.7 s)
 | `pins.scn` | the configuration of every pin; no pull-up on the analog inputs |
 | `boot_blank.scn` | blank EEPROM: banner, error state and its LED pattern, the button does nothing, EEPROM untouched |
 | `boot_calibrated.scn` | off state after power-up, dry run threshold, no start by itself |
+| `boot_pump_pulse.scn` | the MOSFET gate is never driven or pulled high during the boot (regression test for the fixed pulse of some microseconds) |
 | `start_stop.scn` | the button starts and stops the pump on release, LED, a press of up to 4.5 s is a normal press |
 | `button_debounce.scn` | short pulses are ignored, a bouncing contact gives one press |
 | `dry_run.scn` | off after 1 s below the current threshold, shorter drops ignored |
@@ -82,11 +83,9 @@ FAIL  calibration_timeout.scn (simulated 1516 s in 8.7 s)
 
 ### Open issues (`sim/scenarios/issues/`)
 
-A scenario for a known firmware issue describes the expected behaviour and fails until the issue is fixed. These scenarios are not part of `make test`. When an issue is fixed, its scenario moves into `sim/scenarios/`. All of them were checked both ways: they fail on firmware 3.5.0 and pass, together with all regular scenarios, on a scratch build with prototype fixes.
+A scenario for a known firmware issue describes the expected behaviour and fails until the issue is fixed. Such scenarios go into `sim/scenarios/issues/`, which is not part of `make test`; run them with `make -C test issues`. When an issue is fixed, its scenario moves into `sim/scenarios/`. Check a new one both ways: it fails on today's firmware at the issue, and it passes on a scratch firmware with a prototype fix.
 
-| Scenario | Issue |
-|---|---|
-| `boot_pump_pulse.scn` | D9 becomes an output while its PORTB bit is still set: the MOSFET gate is driven high for some microseconds at every boot |
+There are no open issue scenarios at the moment: the five found in version 3.5.0 are fixed in 3.5.1 and are now regular scenarios.
 
 ### Validation
 
@@ -97,7 +96,7 @@ The scenarios were validated with 50 planted firmware bugs (timings, thresholds 
 | Hardware | Simulation |
 |---|---|
 | Push button D11 | `button down` connects the pin to ground, `button up` leaves it floating: only the firmware's pull-up makes it read high |
-| Pump MOSFET D9, LED D10, probe pulse D8 | high only while the pin is an output and driven high; every edge is recorded |
+| Pump MOSFET D9, LED D10, probe pulse D8 | high only while the pin is an output and driven high; on D9 a pull-up counts as high too; every edge is recorded |
 | Pump current A2 | ADC counts (1.1 V reference), one value with the MOSFET on (default 600), one with it off (default 0) |
 | Level probe A3 | ADC counts, one value with the probe pulse high (default 920, dry probe), one with it low (default 0) |
 | Serial port | 115200 baud, lines sent with CR LF, all output captured |
@@ -155,7 +154,6 @@ A fix of firmware behaviour gets a scenario (or a changed one) that fails withou
 - The averaged ADC values update every ~65 ms, the level signal every ~130 ms: a "1 s" detection takes 1.0 to 1.2 s. Leave that margin.
 - Button debouncing takes ~45 ms for each press and release: wait 100 ms after a `press`.
 - Every serial byte wakes the CPU, so serial traffic speeds up the ADC averaging and shortens the current probe pulse. Check `level-pulse` before a query, not right after it.
-- The boot pulse on D9 (see open issues) counts as a pump start: `mark` after the boot before using `expect pump-starts`.
 
 ### Known simulation limits
 

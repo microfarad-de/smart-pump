@@ -1,8 +1,0 @@
-# Open issue: setup () first enables all port B pull-ups (PORTB = 0x3F) and then makes D9 an
-# output before setting it low, so the MOSFET gate is driven high for some microseconds at
-# every boot. Expected: the pin is never driven high (digitalWrite LOW before pinMode).
-
-nvm iPump 600
-nvm iDry 200
-run 1s
-expect pump-starts 0

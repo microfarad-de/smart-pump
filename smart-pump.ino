@@ -4,7 +4,7 @@
  * Smart water pump controller.
  *
  * This sketch has been implemented and tested on an ATMega328P based Arduino Pro Mini
- * compatible board running on 3.3V/8MHz.
+ * compatible board running on 5V/16MHz.
  *
  * It is recommended to activate the watchdog support on the Arduino bootloader
  * by defining the WATCHDOG_MODS macro. This will reduce the bootloader's power-up
@@ -75,7 +75,7 @@
 #define ADC_I_FROST_THR          1000  // ADC current reading threshold for triggering frost protection
 #define ADC_LEVEL_HIGH_THR        700  // ADC reading threshold for detecting a full onboard tank (dry: 920)
 #define ADC_LEVEL_LOW_THR         700  // ADC reading threshold for detecting a non-full onboard tank (dry: 860 plugged / 830 unplugged)
-#define DEBOUNCE_SAMPLES           20  // Button debouncing level (ms until a button press is detected)
+#define DEBOUNCE_SAMPLES           20  // Button debouncing level (number of samples, one every 2 ms)
 #define CAL_PRESS_DURATION       5000  // Long button press duration in ms to enter the calibration mode
 #define APPLY_PRESS_DURATION     1000  // Long button press duration in ms to apply the calibration setting
 #define MEAS_DURATION            1000  // Pump current measurement duration in ms
@@ -166,7 +166,7 @@ void setup () {
   DDRB  = 0x00;
   DDRC  = 0x00;
   DDRD  = 0x00;
-  PORTB = 0x3F;   // D8–D13 pull-ups enabled
+  PORTB = 0x3D;   // D8, D10–D13 pull-ups enabled, not D9 (MOSFET gate)
   PORTC = 0x3F;   // A0–A5 pull-ups enabled
   PORTD = 0xFF;   // D0–D7 pull-ups enabled
 
@@ -174,8 +174,8 @@ void setup () {
   pinMode      (A3, INPUT);
   pinMode      (LED_BUILTIN, OUTPUT);
   digitalWrite (LED_BUILTIN, LOW);
+  digitalWrite (MOSFET_PIN, LOW);  // Before pinMode, so that the gate is never driven high
   pinMode      (MOSFET_PIN, OUTPUT);
-  digitalWrite (MOSFET_PIN, LOW);
   pinMode      (LEVEL_PULSE_PIN, OUTPUT);
   digitalWrite (LEVEL_PULSE_PIN, LOW);
   pinMode      (BUTTON_PIN, INPUT_PULLUP);

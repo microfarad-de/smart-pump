@@ -1,0 +1,24 @@
+# The MOSFET gate is never driven or pulled high during the boot, not even for microseconds
+# (regression test for the fixed pull-up and pinMode/digitalWrite order in setup ()): after
+# power-up with a blank EEPROM, with a calibration, and after a power loss while pumping.
+
+run 1s
+expect state error
+expect pump-starts 0
+
+nvm iPump 600
+nvm iDry 200
+reboot
+run 1s
+expect state off
+expect pump-starts 0
+
+press 100ms
+run 1s
+expect pump on
+expect pump-starts 1
+mark
+reboot
+run 1s
+expect state off
+expect pump-starts 0
