@@ -1,0 +1,50 @@
+# When the frost protection ends a calibration, an uncalibrated controller returns to the
+# error state and the button does not start the pump (regression test for the fixed missing
+# validation). With a valid calibration it goes to the off state.
+
+run 1s
+expect state error
+
+# While measuring the pumping current
+press 5500ms
+run 1s
+expect state cal-pump
+current 1023
+run until pump off max 1500ms
+expect state error
+current 600
+run 2s
+expect led blink 500 100
+mark
+press 100ms
+run 500ms
+expect pump-starts 0
+
+# While measuring the dry run current, the pumping current is already stored
+press 5500ms
+run 1s
+press 1200ms
+run 1s
+expect state cal-dry
+expect nvm iPump 600
+current 1023
+run until pump off max 1500ms
+expect state error
+current 600
+
+# Valid calibration: off state, the pump can be started
+nvm iDry 200
+reboot
+run 1s
+expect state off
+press 5500ms
+run 1s
+expect state cal-pump
+current 1023
+run until pump off max 1500ms
+expect state off
+current 600
+run 1s
+press 100ms
+run 3s
+expect state pump

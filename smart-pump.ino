@@ -253,12 +253,15 @@ void loop () {
   }
 
   // If iAdcVal exceeds ADC_I_FROST_THR for MEAS_DURATION,
-  // then turn off the pump.
+  // then turn off the pump. If this ends a calibration, then
+  // validate the calibration data.
   if (G.iAdcVal < ADC_I_FROST_THR) {
     frostTs = ts;
   }
   else if (ts - frostTs > MEAS_DURATION && G.state > G.OFF) {
+    bool cal = G.state >= G.CAL_E;
     G.state = G.OFF_E;
+    if (cal) nvmValidate ();
   }
 
   switch (G.state) {

@@ -69,6 +69,7 @@ FAIL  calibration_timeout.scn (simulated 1516 s in 8.7 s)
 | `calibration_no_current.scn` | a pumping current of 100 or less, e.g. with the pump unplugged, ends in the error state (regression test for the fixed wrap-around of `iPump - 100`) |
 | `calibration_abort.scn` | abort with a short press at every step, with and without a valid calibration |
 | `calibration_timeout.scn` | the calibration ends after 10 min without an action, with and without a valid calibration |
+| `calibration_frost_exit.scn` | the frost protection ends a calibration in the error state without a valid calibration (regression test for the fixed missing validation), otherwise in the off state |
 | `calibration_entry.scn` | calibration started while pumping and in standby; level ignored, frost protection active |
 | `cli.scn` | `s`, `.`, `r`, `h`, unknown command |
 | `cli_nvm.scn` | `n` stores and applies values, argument count, an invalid pair stops the pump |
@@ -83,7 +84,6 @@ A scenario for a known firmware issue describes the expected behaviour and fails
 
 | Scenario | Issue |
 |---|---|
-| `calibration_frost_exit.scn` | when the frost protection ends a calibration, the data is not validated: an uncalibrated controller goes to the off state and the button starts the pump |
 | `level_inverted.scn` | the level signal `high - low` is unsigned: if low is slightly above high, a full tank looks not full and the pump runs on |
 | `cli_nvm_index.scn` | `n <idx> <value>` does not check the index and overwrites other variables in RAM |
 | `boot_pump_pulse.scn` | D9 becomes an output while its PORTB bit is still set: the MOSFET gate is driven high for some microseconds at every boot |
