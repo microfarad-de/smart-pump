@@ -51,6 +51,7 @@ int         board_watchdog_ms (void);                  // nominal watchdog reset
 uint64_t    board_sleep_cycles (void);                 // CPU cycles spent asleep since power-up
 int         board_nvm_write (const char *name, uint16_t value);  // patch an Nvm field in EEPROM (0 ok)
 int         board_nvm_read (const char *name, uint16_t *value);  // read an Nvm field from EEPROM (0 ok)
+int         board_millis_rollover (uint32_t ms);       // let millis () roll over in ms milliseconds (0 ok)
 void        board_reboot (void);                       // power-on reset keeping the EEPROM
 int         board_unexpected_resets (void);            // resets other than board_reboot () (watchdog, crash)
 

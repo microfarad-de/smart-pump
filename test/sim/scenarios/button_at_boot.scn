@@ -1,0 +1,22 @@
+# Button held while the power is switched on (needed with a slow bootloader, see the header
+# of smart-pump.ino): the pump starts when the button is released. Held for more than 5 s it
+# starts the calibration.
+
+nvm iPump 600                           # calibrated: dry run threshold (600 + 200) / 2 = 400
+nvm iDry 200
+button down
+run 2s
+expect pump off
+expect state off
+button up
+run 200ms
+expect pump on
+expect state pump
+expect pump-starts 1
+
+reboot
+button down
+run 4900ms
+expect pump off
+run until pump on max 400ms
+expect state cal-pump

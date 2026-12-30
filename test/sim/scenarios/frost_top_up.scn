@@ -1,0 +1,37 @@
+# Frost protection during a top-up out of standby: off after 1 s, and no further top-up.
+# Repeated short current peaks do not add up.
+
+nvm iPump 600                           # calibrated: dry run threshold (600 + 200) / 2 = 400
+nvm iDry 200
+run 1s
+level 300
+press 100ms
+run 3s
+expect state standby
+level 920
+run until pump on max 1500ms
+run 5s
+
+# Peaks of 700 ms with 300 ms in between
+current 1023
+run 700ms
+current 600
+run 300ms
+current 1023
+run 700ms
+current 600
+run 2s
+expect pump on
+expect state pump
+
+# Stalled
+current 1023
+run 900ms
+expect pump on
+run until pump off max 400ms
+expect state off
+mark
+current 600
+run 1min
+expect state off
+expect pump-starts 0

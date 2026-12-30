@@ -1,0 +1,40 @@
+# The LED flashes once for 100 ms when the off state is entered: at power-up, and after the
+# pump was stopped (there it stays on 100 ms longer than the pump runs).
+
+nvm iPump 600                           # calibrated: dry run threshold (600 + 200) / 2 = 400
+nvm iDry 200
+run until led on max 500ms
+run 80ms
+run until led off max 40ms
+run 4s
+expect led off
+
+press 100ms
+run 3s
+expect pump on
+button down
+run 100ms
+button up
+run until pump off max 100ms
+run 80ms
+expect state off
+run until led off max 40ms
+run 4s
+expect led off
+
+# From standby, where the LED is off most of the time, the flash is visible
+level 300
+press 100ms
+run until pump on max 200ms
+run until pump off max 1500ms
+run until led off max 10ms
+run until led on max 2500ms             # standby blinking
+run until led off max 200ms
+run 500ms
+press 100ms
+run until led on max 100ms
+run 80ms
+run until led off max 40ms
+run 4s
+expect led off
+expect state off

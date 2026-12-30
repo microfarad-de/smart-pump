@@ -1,0 +1,37 @@
+# The calibration works across the rollover of millis () after 49.7 days: the 1 s press that
+# stores a value and the 10 min timeout.
+
+nvm iPump 700
+nvm iDry 200
+run 1s
+
+# 1 s press: the button is pressed again about 7 s after the rollover was set
+current 600
+rollover 7500ms
+button down
+run until pump on max 6s
+button up
+run 1900ms
+expect state cal-pump
+button down
+run 900ms
+expect nvm iPump 700
+run 300ms
+expect nvm iPump 600
+button up
+run 500ms
+expect state cal-dry
+press 100ms
+run 500ms
+expect state off
+
+# 10 min timeout
+rollover 5min
+button down
+run until pump on max 6s
+button up
+run 598s
+expect state cal-pump
+expect pump on
+run until pump off max 3s
+expect state off

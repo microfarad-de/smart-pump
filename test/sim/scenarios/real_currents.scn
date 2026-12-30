@@ -1,0 +1,28 @@
+# The pump currents of the table in README.md, as ADC counts at the 0.25 ohm shunt with the
+# 1.1 V reference: pumping 3.7 A = 860, output blocked 2.4 A = 558, dry run 0.6 A = 140.
+# A blocked output is neither a dry run (threshold 500) nor a stalled pump (1000 = 4.3 A):
+# the pump runs until the 10 min timeout (today's behaviour).
+
+nvm iPump 860
+nvm iDry 140
+run 1s
+expect state off
+expect config I_thr_dry 500
+
+current 860
+press 100ms
+run 10s
+expect pump on
+current 140
+run 900ms
+expect pump on
+run until pump off max 400ms
+expect state off
+
+current 558
+press 100ms
+run until pump on max 200ms
+run 598s
+expect pump on
+run until pump off max 3s
+expect state off

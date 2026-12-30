@@ -56,6 +56,7 @@ static uint64_t cycleOffset;      // simulated cycles before the last reset (avr
 static uint64_t lastCycle;        // avr->cycle after the previous instruction, to detect a reset
 static int      resets, expectedResets;  // all resets, and those caused by board_reboot()
 static uint64_t sleepCycles;      // cycles spent asleep
+static uint16_t millisAddr;       // RAM address of the Arduino core's millis () counter, 0 if unknown
 
 /* Inputs, re-applied after every reset (avr_reset clears the simulated peripherals) */
 static int      buttonPressed;
@@ -230,6 +231,9 @@ int board_init (const char *elfPath) {
   avr->sleep = noSleep;
   avr->log = LOG_WARNING;
   avr_load_firmware (avr, &fw);
+  for (uint32_t i = 0; i < fw.symbolcount; i++) {
+    if (!strcmp (fw.symbol[i]->symbol, "timer0_millis")) millisAddr = (uint16_t)fw.symbol[i]->addr;
+  }
   avr->frequency = SIM_FREQUENCY;
   avr->vcc = avr->avcc = avr->aref = 5000;
 
@@ -275,6 +279,23 @@ int board_run_until (uint64_t cycle) {
     lastCycle = avr->cycle;
     trackOutputs ();
   }
+  return 0;
+}
+
+
+/*
+ * Set the millis () counter so that it rolls over to 0 in ms milliseconds, as it does after
+ * 49.7 days. The counter is changed while the CPU sleeps, when no code is using it.
+ * Returns 0 ok, -1 counter not found in the ELF, CPU stopped or not sleeping within 100 ms.
+ */
+int board_millis_rollover (uint32_t ms) {
+  uint64_t end = board_cycle () + SIM_FREQUENCY / 10;
+  if (!millisAddr) return -1;
+  while (avr->state != cpu_Sleeping) {
+    if (board_cycle () >= end || board_run_until (board_cycle () + 1)) return -1;
+  }
+  uint32_t value = 0u - ms;
+  for (int i = 0; i < 4; i++) avr->data[millisAddr + i] = (uint8_t)(value >> (8 * i));
   return 0;
 }
 

@@ -55,10 +55,13 @@ FAIL  calibration_timeout.scn (simulated 1516 s in 8.7 s)
 | `boot_blank.scn` | blank EEPROM: banner, error state and its LED pattern, the button does nothing, EEPROM untouched |
 | `boot_calibrated.scn` | off state after power-up, dry run threshold, no start by itself |
 | `boot_pump_pulse.scn` | the MOSFET gate is never driven or pulled high during the boot (regression test for the fixed pulse of some microseconds) |
+| `button_at_boot.scn` | button held while the power is switched on: the pump starts on release, after 5 s the calibration starts |
 | `start_stop.scn` | the button starts and stops the pump on release, LED, a press of up to 4.5 s is a normal press |
 | `button_debounce.scn` | short pulses are ignored, a bouncing contact gives one press |
 | `dry_run.scn` | off after 1 s below the current threshold, shorter drops ignored |
 | `dry_threshold.scn` | exact threshold `(I_dry + I_pump) / 2` for two calibrations |
+| `dry_run_full.scn` | running dry and a full tank at the same time: off, not standby |
+| `real_currents.scn` | the pump currents of the main README as ADC counts: pumping, dry run, blocked output |
 | `full_standby.scn` | full tank: standby after 1 s, waves ignored, LED pattern, leaving standby with the button |
 | `top_up.scn` | standby restarts the pump 1 s after the level drops; a top-up runs 5 s past the full detection; dry run and button during a top-up |
 | `level_threshold.scn` | exact level threshold (700) in both directions, peak to peak measurement with an offset |
@@ -66,6 +69,7 @@ FAIL  calibration_timeout.scn (simulated 1516 s in 8.7 s)
 | `level_pulse.scn` | symmetrical probe pulse in every state |
 | `timeout.scn`, `top_up_timeout.scn` | 10 min maximum pump run time, after a start with the button and out of standby |
 | `frost.scn` | off after 1 s at 1000 or more, 999 allowed, inrush current ignored, stable off state, standby ends |
+| `frost_top_up.scn` | the same during a top-up out of standby; repeated short current peaks do not add up |
 | `calibration.scn` | the procedure in the main README: hold times, LED patterns, stored values, reboot, new threshold in use |
 | `calibration_invalid.scn` | a difference of 100 or less ends in the error state, 101 is accepted |
 | `calibration_no_current.scn` | a pumping current of 100 or less, e.g. with the pump unplugged, ends in the error state (regression test for the fixed wrap-around of `iPump - 100`) |
@@ -78,8 +82,10 @@ FAIL  calibration_timeout.scn (simulated 1516 s in 8.7 s)
 | `cli_nvm_index.scn` | `n` refuses an index outside 0..3 and changes nothing (regression test for the fixed missing check) |
 | `power_loss.scn` | after a power loss in any state the pump stays off, calibration kept |
 | `power_save.scn` | the CPU sleeps more than 90 % of the time, watchdog enabled with 8 s |
+| `led_off_flash.scn` | the 100 ms LED flash when the off state is entered: at power-up, after pumping and out of standby |
+| `rollover.scn`, `rollover_calibration.scn` | dry run, frost, full tank, start and end of a top-up, both long presses, pump and calibration timeouts work across the `millis ()` rollover after 49.7 days |
 
-`cli_nvm.scn` also pins today's behaviour that setting valid values with `n` does not leave the error state until a reboot.
+`cli_nvm.scn` also pins today's behaviour that setting valid values with `n` does not leave the error state until a reboot, and `real_currents.scn` that a pump with a blocked output (2.4 A, between the dry run and the frost threshold) runs until the 10 min timeout.
 
 ### Open issues (`sim/scenarios/issues/`)
 
@@ -89,7 +95,7 @@ There are no open issue scenarios at the moment: the five found in version 3.5.0
 
 ### Validation
 
-The scenarios were validated with 50 planted firmware bugs (timings, thresholds and comparisons, state transitions, LED patterns, EEPROM, pin configuration, watchdog, sleep, libraries): all are caught. Line coverage of `smart-pump.ino`: everything except the `default:` branch of the state machine, which cannot be reached.
+The scenarios were validated with 60 planted firmware bugs (timings, `millis ()` rollover, thresholds and comparisons, state transitions, LED patterns, EEPROM, pin configuration, watchdog, sleep, libraries): all are caught. Line coverage of `smart-pump.ino`: everything except the `default:` branch of the state machine, which cannot be reached.
 
 ## Simulated hardware
 
@@ -122,6 +128,7 @@ Drive the simulation:
 | `mark` | later `serial`, `pump-starts` and `sleep` checks look only at what happens from now on |
 | `nvm <field> <value>` | patch `iDry`, `iPump`, `iLast` or `levelLast` in EEPROM; read by the firmware at boot, so use it before the first `run` or before a `reboot` |
 | `reboot` | power-on reset, EEPROM kept |
+| `rollover <duration>` | `millis ()` rolls over to 0 after this time. The jump of the counter ends every running time limit: use it in the off state with the button released |
 | `print [serial]` | print the outputs (and the serial output); debugging, no check |
 
 Check:
@@ -158,4 +165,4 @@ A fix of firmware behaviour gets a scenario (or a changed one) that fails withou
 ### Known simulation limits
 
 - The `Nvm` field order and the `G.state` numbers are hard-coded in `sim/board.c` (`nvmField ()`) and `sim/scenario.c` (`states`); update them with the firmware.
-- Not covered: the analog side (probe network, shunt filter, supply), the bootloader and upload, builds with `SIM` or `SAVE_LAST_VALUES`, the `millis ()` rollover after 49.7 days.
+- Not covered: the analog side (probe network, shunt filter, supply), the bootloader and upload, builds with `SIM` or `SAVE_LAST_VALUES`, an actual watchdog reset (only its configuration is checked).

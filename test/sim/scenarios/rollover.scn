@@ -1,0 +1,103 @@
+# Rollover of millis () after 49.7 days: the time limits below work across it. The rollover
+# is set in the off state, so that it happens in the middle of the time that is checked.
+
+nvm iPump 600                           # calibrated: dry run threshold (600 + 200) / 2 = 400
+nvm iDry 200
+run 1s
+
+# Dry run: 1 s, rollover after half of it
+rollover 3s
+press 100ms
+run 2400ms
+expect pump on
+current 200
+run 950ms
+expect pump on
+run until pump off max 300ms
+expect state off
+current 600
+run 1s
+
+# Frost protection: 1 s
+rollover 3s
+press 100ms
+run 2400ms
+expect pump on
+current 1023
+run 900ms
+expect pump on
+run until pump off max 400ms
+expect state off
+current 600
+run 1s
+
+# Full tank (1 s), standby blinking
+rollover 3s
+press 100ms
+run 2400ms
+expect pump on
+level 300
+run 900ms
+expect pump on
+run until pump off max 400ms
+expect state standby
+run 5s
+expect led blink 100 1900
+press 100ms
+run 500ms
+expect state off
+
+# Start of a top-up (1 s) out of standby
+rollover 5s
+press 100ms
+run 4400ms
+expect state standby
+level 920
+run 850ms
+expect pump off
+run until pump on max 400ms
+press 100ms
+run 500ms
+expect state off
+
+# End of a top-up: 5 s after the full detection
+level 300
+rollover 7500ms
+press 100ms
+run 2400ms
+expect state standby
+level 920
+run until pump on max 1500ms
+run 1s
+level 300                               # about 4.7 s after the rollover was set
+run 4900ms
+expect pump on
+run until pump off max 500ms
+expect state standby
+press 100ms
+run 500ms
+expect state off
+level 920
+run 1s
+
+# Long button press (5 s)
+rollover 3s
+button down
+run 4900ms
+expect pump off
+run until pump on max 300ms
+button up
+run 100ms
+expect state cal-pump
+press 100ms
+run 500ms
+expect state off
+
+# Maximum pump run time (10 min)
+rollover 5min
+press 100ms
+run until pump on max 200ms
+run 598s
+expect pump on
+run until pump off max 3s
+expect state off

@@ -443,6 +443,14 @@ static int execute (const Ctx *c, int argc, char **argv) {
     return 0;
   }
 
+  // rollover <duration>: millis () rolls over after this time (use it in the off state)
+  if (!strcmp (cmd, "rollover")) {
+    long long ms = argc == 2 ? parseDuration (argv[1]) : -1;
+    if (ms <= 0 || ms > 86400000) return fail (c, "usage: rollover <duration up to 24h>");
+    if (board_millis_rollover ((uint32_t)ms)) return fail (c, "cannot set the millis () counter");
+    return 0;
+  }
+
   // print: debugging aid, no check
   if (!strcmp (cmd, "print")) {
     uint64_t on, off, pon, poff;
