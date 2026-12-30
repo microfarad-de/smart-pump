@@ -74,6 +74,7 @@ FAIL  calibration_timeout.scn (simulated 1516 s in 8.7 s)
 | `calibration_entry.scn` | calibration started while pumping and in standby; level ignored, frost protection active |
 | `cli.scn` | `s`, `.`, `r`, `h`, unknown command |
 | `cli_nvm.scn` | `n` stores and applies values, argument count, an invalid pair stops the pump |
+| `cli_nvm_index.scn` | `n` refuses an index outside 0..3 and changes nothing (regression test for the fixed missing check) |
 | `power_loss.scn` | after a power loss in any state the pump stays off, calibration kept |
 | `power_save.scn` | the CPU sleeps more than 90 % of the time, watchdog enabled with 8 s |
 
@@ -85,7 +86,6 @@ A scenario for a known firmware issue describes the expected behaviour and fails
 
 | Scenario | Issue |
 |---|---|
-| `cli_nvm_index.scn` | `n <idx> <value>` does not check the index and overwrites other variables in RAM |
 | `boot_pump_pulse.scn` | D9 becomes an output while its PORTB bit is still set: the MOSFET gate is driven high for some microseconds at every boot |
 
 ### Validation

@@ -539,6 +539,7 @@ int cmdSetNvm (int argc, char **argv) {
   else {
     return 1;
   }
+  if (idx >= sizeof (Nvm) / sizeof (Nvm.iDry)) return 1;
   ptr[idx] = val;
   Cli.xprintf ("Nvm[%u] = %u\r\n", idx, ptr[idx]);
   Serial.println ("");
