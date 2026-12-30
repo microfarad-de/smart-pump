@@ -1,0 +1,41 @@
+# Serial commands: status (s and its alias .), calibration data (r), help (h), unknown
+# command. Queries do not disturb the pump.
+
+nvm iPump 600                           # calibrated: dry run threshold (600 + 200) / 2 = 400
+nvm iDry 200
+run 1s
+mark
+press 100ms
+run 1s
+send s
+run 100ms
+expect serial Realtime data:
+expect serial   State   = 7
+expect serial   MOSFET  = 1
+expect serial   I_adc   = 600
+expect serial   L_adc_h = 920
+expect serial   L_adc_l = 0
+expect serial   L_adc   = 920
+send .
+run 100ms
+expect serial Realtime data:
+expect serial   State   = 7
+send r
+run 100ms
+expect serial Calibration data:
+expect serial   I_dry     = 200
+expect serial   I_pump    = 600
+expect serial   I_thr_dry = 400
+expect serial   V 3.
+send h
+run 200ms
+expect serial Commands:
+expect serial : Show real time readings
+expect serial : Show the calibration data
+expect serial : Set NVM value (arg: <idx> <value>)
+expect serial : Help
+send foo
+run 100ms
+expect serial Unknown 'foo'
+expect pump on
+expect pump-starts 1

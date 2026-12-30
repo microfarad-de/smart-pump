@@ -1,0 +1,28 @@
+# The dry run threshold is exactly (I_dry + I_pump) / 2: at the threshold the pump
+# counts as dry, one ADC count above as pumping. The threshold follows the calibration.
+
+nvm iPump 601                           # (601 + 200) / 2 = 400 (rounded down)
+nvm iDry 200
+run 1s
+expect config I_thr_dry 400
+current 401
+press 100ms
+run 10s
+expect status I_adc 401
+expect pump on
+current 400
+run until pump off max 1300ms
+expect state off
+
+nvm iPump 350                           # another pump: threshold 200
+nvm iDry 50
+reboot
+run 1s
+expect config I_thr_dry 200
+current 201
+press 100ms
+run 10s
+expect pump on
+current 200
+run until pump off max 1300ms
+expect state off

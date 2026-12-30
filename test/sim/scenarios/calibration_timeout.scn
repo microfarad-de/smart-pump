@@ -1,0 +1,32 @@
+# The calibration ends 10 min after its start, or 10 min after the first value was stored:
+# the pump is switched off. Without a valid calibration the error state returns.
+
+nvm iPump 600
+nvm iDry 200
+run 1s
+button down
+run until pump on max 6s
+button up
+run 5min
+press 1200ms                            # stores the pumping current, the 10 min start again
+run 598s
+expect pump on
+expect state cal-dry
+run until pump off max 4s
+expect state off
+
+# Not calibrated
+nvm iPump 65535
+nvm iDry 65535
+reboot
+run 1s
+button down
+run until pump on max 6s
+button up
+run 598s
+expect state cal-pump
+run until pump off max 3s
+run 3s
+expect state error
+expect pump off
+expect led blink 500 100

@@ -1,0 +1,41 @@
+# Power loss while pumping, in standby and during the calibration: the pump is off
+# afterwards and does not start by itself; the calibration values are kept.
+
+nvm iPump 600                           # calibrated: dry run threshold (600 + 200) / 2 = 400
+nvm iDry 200
+run 1s
+mark
+press 100ms
+run 5s
+expect pump on
+reboot
+run 1s
+mark
+expect pump off
+expect state off
+run 30s
+expect pump-starts 0
+
+level 300
+press 100ms
+run 3s
+expect state standby
+reboot
+run 1s
+mark
+level 920
+run 30s
+expect state off
+expect pump-starts 0
+
+press 5500ms
+run 1s
+expect state cal-pump
+reboot
+run 1s
+mark
+expect state off
+run 30s
+expect pump-starts 0
+expect config I_dry 200
+expect config I_pump 600

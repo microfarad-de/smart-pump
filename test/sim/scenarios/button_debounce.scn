@@ -1,0 +1,50 @@
+# The button must be stable for about 40 ms (21 samples, one every 2 ms): shorter
+# pulses are ignored, contact bounce on press and release gives one press only.
+
+nvm iPump 600                           # calibrated: dry run threshold (600 + 200) / 2 = 400
+nvm iDry 200
+run 1s
+mark
+press 30ms                              # too short
+run 200ms
+expect pump-starts 0
+press 60ms
+run 100ms
+expect pump on
+expect pump-starts 1
+
+# A short glitch while pumping does not stop the pump
+press 30ms
+run 200ms
+expect pump on
+
+# Release glitch during a press: no action before the real release
+button down
+run 200ms
+button up
+run 30ms
+button down
+run 200ms
+expect pump on
+button up
+run 100ms
+expect pump off
+
+# Bouncing contact: 5 ms pulses on press and on release start the pump exactly once
+mark
+press 5ms
+run 5ms
+press 5ms
+run 5ms
+press 5ms
+run 5ms
+press 200ms
+run 5ms
+press 5ms
+run 5ms
+press 5ms
+run 5ms
+press 5ms
+run 300ms
+expect pump on
+expect pump-starts 1

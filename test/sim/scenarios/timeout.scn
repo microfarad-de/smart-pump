@@ -1,0 +1,27 @@
+# Maximum pump run time: 10 min, then the off state. The time counts from every start.
+
+nvm iPump 600                           # calibrated: dry run threshold (600 + 200) / 2 = 400
+nvm iDry 200
+run 1s
+mark
+press 100ms
+run until pump on max 200ms
+run 598s
+expect pump on
+run until pump off max 3s
+expect state off
+run 1min
+expect pump-starts 1
+
+press 100ms
+run until pump on max 200ms
+run 5min
+press 100ms
+run 1s
+expect pump off
+press 100ms
+run until pump on max 200ms
+run 598s
+expect pump on
+run until pump off max 3s
+expect state off

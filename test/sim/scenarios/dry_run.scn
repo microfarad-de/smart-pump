@@ -1,0 +1,50 @@
+# Dry run protection: a pump current at or below the threshold for more than 1 s
+# switches the pump off. A shorter drop is ignored.
+
+nvm iPump 600                           # calibrated: dry run threshold (600 + 200) / 2 = 400
+nvm iDry 200
+run 1s
+mark
+press 100ms
+run 5s
+expect pump on
+
+# Air bubble: 700 ms
+current 200
+run 700ms
+current 600
+run 3s
+expect pump on
+
+# The 1 s starts again with every drop
+current 200
+run 700ms
+current 600
+run 300ms
+current 200
+run 700ms
+expect pump on
+current 600
+run 1s
+
+# Running dry
+current 200
+run 950ms
+expect pump on
+run until pump off max 300ms
+expect state off
+run 4s
+expect led off
+expect pump-starts 1
+
+# Started dry: off again after 1 s
+mark
+press 100ms
+run until pump on max 200ms
+run 950ms
+expect pump on
+run until pump off max 300ms
+expect state off
+expect pump-starts 1
+run 10s
+expect pump off

@@ -1,0 +1,69 @@
+# Calibration as described in README.md, starting with a blank EEPROM: hold the button
+# 5 s (pump on, LED 500/500 ms), hold 1 s to store the pumping current (LED 250/250 ms),
+# hold 1 s to store the dry run current (pump off, LED off). The values survive a reboot.
+
+run 2s
+mark
+expect state error
+current 620
+button down
+run 4900ms
+expect pump off
+run until pump on max 300ms
+expect state cal-pump
+run 3s
+expect led blink 500 500
+button up                               # releasing the button changes nothing
+run 5s
+expect state cal-pump
+expect pump on
+expect led blink 500 500
+expect nvm iPump 65535
+
+button down
+run 900ms
+expect nvm iPump 65535
+run 300ms
+expect nvm iPump 620
+expect state cal-dry
+run 3s                                  # holding on does not store the second value
+expect state cal-dry
+expect nvm iDry 65535
+expect led blink 250 250
+button up
+run 2s
+expect state cal-dry
+expect pump on
+
+current 180
+run 5s                                  # no dry run detection during the calibration
+expect pump on
+button down
+run 900ms
+expect pump on
+run 300ms
+expect pump off
+expect nvm iDry 180
+expect state off
+button up                               # must not start the pump
+run 5s
+expect state off
+expect led off
+expect pump-starts 1
+expect config I_dry 180
+expect config I_pump 620
+expect config I_thr_dry 400
+
+reboot
+run 1s
+expect state off
+expect config I_dry 180
+expect config I_pump 620
+
+# The new threshold is in use
+current 620
+press 100ms
+run 5s
+expect pump on
+current 400
+run until pump off max 1300ms

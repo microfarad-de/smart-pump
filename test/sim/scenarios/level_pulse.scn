@@ -1,0 +1,21 @@
+# The level probe gets a square wave (AC, against electrolysis of the electrodes) with
+# equal phases in every state. Both phases last one ADC averaging run (~65 ms: 2 inputs,
+# 16 samples, one conversion every 2 ms).
+
+run 2s                                  # error state
+expect level-pulse 60 70
+
+nvm iPump 600
+nvm iDry 200
+reboot
+run 2s                                  # off
+expect level-pulse 60 70
+press 100ms
+run 2s                                  # pumping
+expect level-pulse 60 70
+level 300
+run 5s                                  # standby
+expect level-pulse 60 70
+button down
+run 6s                                  # calibration
+expect level-pulse 60 70

@@ -1,0 +1,39 @@
+# The button starts and stops the pump on release; the LED is steady on while pumping.
+# A press shorter than the calibration press (5 s) counts as a normal press.
+
+nvm iPump 600                           # calibrated: dry run threshold (600 + 200) / 2 = 400
+nvm iDry 200
+run 1s
+mark
+button down
+run 1s
+expect pump off                         # acts on release
+button up
+run 100ms
+expect pump on
+expect state pump
+expect status MOSFET 1
+expect status I_adc 600
+run 10s
+expect led on
+expect pump on
+
+press 100ms
+run 100ms
+expect pump off
+expect state off
+expect status MOSFET 0
+run 200ms
+expect status I_adc 0
+run 4s
+expect led off
+expect pump-starts 1
+
+# Held for 4.5 s: still a normal press
+press 4500ms
+run 100ms
+expect state pump
+press 4500ms
+run 100ms
+expect state off
+expect pump-starts 2

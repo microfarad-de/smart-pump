@@ -1,0 +1,54 @@
+# The calibration can be started from every state; the pump does not stop in between
+# when it is running.
+
+nvm iPump 600                           # calibrated: dry run threshold (600 + 200) / 2 = 400
+nvm iDry 200
+run 1s
+mark
+# From pumping
+press 100ms
+run 2s
+expect state pump
+button down
+run 4900ms
+expect state pump
+run 500ms
+expect state cal-pump
+button up
+run 3s
+expect led blink 500 500
+expect pump-starts 1
+press 100ms
+run 500ms
+expect state off
+
+# From standby
+level 300
+press 100ms
+run 3s
+expect state standby
+press 5500ms
+run 3s
+expect state cal-pump
+expect pump on                          # a full tank does not stop the calibration
+expect led blink 500 500
+press 100ms
+run 500ms
+expect state off
+
+# The standby state is forgotten: the next start stops 1 s after full, not 5 s
+press 100ms
+run until pump on max 200ms
+run until pump off max 1500ms
+expect state standby
+press 100ms
+run 500ms
+level 920
+
+# Frost protection is active during the calibration
+press 5500ms
+run 1s
+expect state cal-pump
+current 1000
+run until pump off max 1300ms
+expect state off

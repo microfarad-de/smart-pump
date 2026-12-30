@@ -6,3 +6,5 @@ build-*
 private
 *-full*
 smart-pump*
+test/build
+.claude

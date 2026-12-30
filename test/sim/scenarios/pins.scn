@@ -1,0 +1,40 @@
+# Every Arduino pin is configured, none floats: D8 (level probe pulse), D9 (MOSFET),
+# D10 (LED) and D13 (onboard LED, kept off) are outputs, D11 (button) and all unused
+# pins are inputs with pull-up. The analog inputs A2 (current) and A3 (level) must not
+# have a pull-up, it would falsify the voltage.
+# D0/D1 belong to the UART while Serial is enabled; their registers read input-pullup.
+
+nvm iPump 600                           # calibrated: dry run threshold (600 + 200) / 2 = 400
+nvm iDry 200
+run 1s
+mark
+expect pin D0  input-pullup
+expect pin D1  input-pullup
+expect pin D2  input-pullup
+expect pin D3  input-pullup
+expect pin D4  input-pullup
+expect pin D5  input-pullup
+expect pin D6  input-pullup
+expect pin D7  input-pullup
+expect pin D8  output
+expect pin D9  output-low
+expect pin D10 output
+expect pin D11 input-pullup
+expect pin D12 input-pullup
+expect pin D13 output-low
+expect pin A0  input-pullup
+expect pin A1  input-pullup
+expect pin A2  input
+expect pin A3  input
+expect pin A4  input-pullup
+expect pin A5  input-pullup
+
+# unchanged while the pump runs
+press 100ms
+run 1s
+expect pump on
+expect pin D9  output
+expect pin D11 input-pullup
+expect pin D13 output-low
+expect pin A2  input
+expect pin A3  input

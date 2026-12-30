@@ -1,0 +1,57 @@
+# A short press (less than 1 s) ends the calibration and switches the pump off. Stored
+# values stay; without a valid pair the error state returns. Timeout: calibration_timeout.scn
+
+nvm iPump 600                           # calibrated: dry run threshold (600 + 200) / 2 = 400
+nvm iDry 200
+run 1s
+mark
+press 5500ms
+run 1s
+expect state cal-pump
+press 800ms
+run 500ms
+expect pump off
+expect state off
+expect nvm iPump 600
+expect nvm iDry 200
+
+# Aborted after the first value: it is already stored
+current 700
+press 5500ms
+run 1s
+press 1200ms
+run 1s
+expect state cal-dry
+press 100ms
+run 500ms
+expect pump off
+expect state off
+expect nvm iPump 700
+expect nvm iDry 200
+
+# Aborted after a first value that does not fit the old second one
+current 250
+press 5500ms
+run 1s
+press 1200ms
+run 1s
+press 100ms
+run 500ms
+expect pump off
+expect state error
+expect nvm iPump 250
+
+# Not calibrated: an abort leads back to the error state
+current 600
+nvm iPump 65535
+nvm iDry 65535
+reboot
+run 1s
+press 5500ms
+run 1s
+expect state cal-pump
+press 100ms
+run 3s
+expect state error
+expect pump off
+expect led blink 500 100

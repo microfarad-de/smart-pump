@@ -1,0 +1,35 @@
+# The level signal is the difference between the probe voltages with the pulse high and
+# low. While pumping up to 700 is full, 701 is not; in standby 700 starts the pump, 699
+# does not. An offset common to both voltages has no influence.
+
+nvm iPump 600                           # calibrated: dry run threshold (600 + 200) / 2 = 400
+nvm iDry 200
+run 1s
+mark
+level 701
+press 100ms
+run 10s
+expect status L_adc 701
+expect pump on
+level 900 199                           # 701 with an offset
+run 10s
+expect status L_adc_h 900
+expect status L_adc_l 199
+expect status L_adc 701
+expect pump on
+
+level 900 201
+run until pump off max 1500ms
+expect state standby
+expect status L_adc 699
+run 10s
+expect state standby
+level 699
+run 10s
+expect state standby
+
+level 900 200
+run until pump on max 1500ms
+expect status L_adc 700
+run until pump off max 6s               # 700 is full for the running pump
+expect state standby

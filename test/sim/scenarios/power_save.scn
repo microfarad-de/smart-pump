@@ -1,0 +1,23 @@
+# The CPU sleeps between the Timer0 ticks (idle mode) and the watchdog is enabled with
+# its 8 s timeout, in every state. A firmware that does not feed the watchdog fails every
+# scenario that runs longer than 8 s (unexpected reset).
+
+nvm iPump 600                           # calibrated: dry run threshold (600 + 200) / 2 = 400
+nvm iDry 200
+run 1s
+mark
+expect watchdog 8192
+run 20s                                 # off
+expect sleep 90
+press 100ms
+mark
+run 20s                                 # pumping
+expect state pump
+expect sleep 90
+level 300
+run 3s
+mark
+run 20s                                 # standby
+expect state standby
+expect sleep 90
+expect watchdog 8192

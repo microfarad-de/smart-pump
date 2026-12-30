@@ -1,0 +1,87 @@
+# Standby tops up the tank: when the level signal is above the threshold for more than
+# 1 s the pump starts. Within a top-up the pump runs 5 s past the full detection (1 s
+# after a start with the button).
+
+nvm iPump 600                           # calibrated: dry run threshold (600 + 200) / 2 = 400
+nvm iDry 200
+run 1s
+mark
+press 100ms
+run 3s
+level 300
+run until pump off max 1500ms
+expect state standby
+run 10s
+expect pump-starts 1
+
+# Waves: a short drop of the level does not start the pump
+level 920
+run 700ms
+level 300
+run 5s
+expect pump-starts 1
+
+# The level drops
+level 920
+run 900ms
+expect pump off
+run until pump on max 400ms
+expect state pump
+run 4s
+expect led on
+
+# Full again: 5 s until the pump stops; a dip restarts the 5 s
+level 300
+run 4s
+expect pump on
+level 920
+run 500ms
+level 300
+run 4900ms
+expect pump on
+run until pump off max 500ms
+expect state standby
+run 5s
+expect led blink 100 1900
+
+# Every further cycle works the same way
+level 920
+run until pump on max 1500ms
+level 300
+run 4900ms
+expect pump on
+run until pump off max 500ms
+expect state standby
+expect pump-starts 3
+
+# The canister is empty: a top-up that runs dry ends in the off state, not in standby
+level 920
+current 200
+run until pump on max 1500ms
+run 950ms
+expect pump on
+run until pump off max 300ms
+expect state off
+run 1min
+expect pump-starts 4
+
+# After the off state the first full detection takes 1 s again
+current 600
+press 100ms
+run 3s
+level 300
+run 900ms
+expect pump on
+run until pump off max 400ms
+expect state standby
+
+# The button also stops a running top-up
+level 920
+run until pump on max 1500ms
+run 2s
+press 100ms
+run 100ms
+expect pump off
+expect state off
+run 10s
+expect pump off

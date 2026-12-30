@@ -1,0 +1,56 @@
+# Full tank: a level signal at or below 700 (peak to peak) for more than 1 s switches
+# the pump off and goes to standby (LED 100 ms every 2 s). Shorter dips (waves) are
+# ignored. The button ends the standby state.
+
+nvm iPump 600                           # calibrated: dry run threshold (600 + 200) / 2 = 400
+nvm iDry 200
+run 1s
+mark
+press 100ms
+run 5s
+expect status L_adc 920
+
+level 300
+run 700ms
+level 920
+run 3s
+expect pump on
+
+level 300
+run 900ms
+expect pump on
+run until pump off max 400ms
+run until led off max 10ms              # the blinking starts with the off phase
+expect state standby
+run 5s
+expect led blink 100 1900
+expect pump-starts 1
+
+# stays in standby as long as the tank is full
+run 5min
+expect state standby
+expect pump-starts 1
+expect led blink 100 1900
+
+press 100ms
+run 200ms
+expect state off
+run 4s
+expect led off
+
+# Off: a falling level does not start the pump any more
+level 920
+run 10s
+expect pump off
+expect pump-starts 1
+
+# Started with a full tank: standby after 1 s
+level 300
+mark
+press 100ms
+run until pump on max 200ms
+run 900ms
+expect pump on
+run until pump off max 400ms
+expect state standby
+expect pump-starts 1

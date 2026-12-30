@@ -16,3 +16,7 @@
 [submodule "src/Led"]
 	path = src/Led
 	url = ssh://git@github.com/arduino-library/Led
+[submodule "test/sim/simavr"]
+	path = test/sim/simavr
+	url = ssh://git@github.com/microfarad-de/simavr
+	branch = timer-fixes

@@ -1,0 +1,163 @@
+# Regression Tests
+
+System tests that run the firmware on a simulated ATmega328P (simavr), driven by scenario files. Run them from the command line on the Mac:
+
+| Command | What runs | Time |
+|---|---|---|
+| `make test` (repo root) | builds the firmware, then runs all scenarios in `sim/scenarios/` | ~10 s |
+| `make -C test system` | the scenarios against the ELF already built in `build-pro-16MHzatmega328/` | ~9 s |
+| `make -C test issues` | the open-issue scenarios in `sim/scenarios/issues/`, which fail until their issue is fixed | < 1 s |
+
+The simulation runs about 200 times faster than real time, and the scenarios run in parallel. The first run also builds simavr.
+
+## Setup (once)
+
+```sh
+git submodule update --init test/sim/simavr
+brew install libelf
+```
+
+The submodule is the simavr fork `github.com/microfarad-de/simavr`, branch `timer-fixes`, shared with the nixie-clock and fridge-controller projects. `test/Makefile` builds it in a copy in `test/build/simavr`. simavr's Makefile may print "Please install avr-gcc": harmless, that is only needed for simavr's own examples.
+
+## How it works
+
+The scenarios run the same `smart-pump.elf` that arduino-mk builds for flashing; nothing is recompiled or stubbed.
+
+1. `test/Makefile` passes the ELF (`FIRMWARE_ELF`) and the scenario files to `build/pump-sim`.
+2. `pump-sim` (`sim/scenario.c`) starts one process per scenario, up to one per CPU at a time.
+3. Each process loads the ELF into a fresh simulated ATmega328P at 16 MHz (`board_init ()` in `sim/board.c`). The EEPROM starts erased, i.e. not calibrated.
+4. The scenario is executed line by line: commands drive the simulation or check its state.
+
+### Pass and fail
+
+A scenario fails at the first `expect` that does not match, `run until` that times out, command error (so a typo cannot let a scenario pass) or crash of the simulated CPU. After the last line every scenario also checks that no unexpected reset (watchdog, crash) happened. `pump-sim`, and with it `make`, exits nonzero if any scenario failed.
+
+### Running
+
+```sh
+make -C test system SCENARIOS=sim/scenarios/top_up.scn      # one scenario
+make -C test system SCENARIOS=... VERBOSE=1                 # trace every command with the simulated time
+make -C test system FIRMWARE_ELF=/path/to/other.elf         # test another build (e.g. an older commit)
+```
+
+A failure prints the file, line, simulated time (h:mm:ss.mmm) and what was expected:
+
+```
+    calibration_timeout.scn:30: [t=0:25:16.158] state is 3 (off), expected error
+FAIL  calibration_timeout.scn (simulated 1516 s in 8.7 s)
+```
+
+## Scenarios
+
+| Scenario | Checks |
+|---|---|
+| `pins.scn` | the configuration of every pin; no pull-up on the analog inputs |
+| `boot_blank.scn` | blank EEPROM: banner, error state and its LED pattern, the button does nothing, EEPROM untouched |
+| `boot_calibrated.scn` | off state after power-up, dry run threshold, no start by itself |
+| `start_stop.scn` | the button starts and stops the pump on release, LED, a press of up to 4.5 s is a normal press |
+| `button_debounce.scn` | short pulses are ignored, a bouncing contact gives one press |
+| `dry_run.scn` | off after 1 s below the current threshold, shorter drops ignored |
+| `dry_threshold.scn` | exact threshold `(I_dry + I_pump) / 2` for two calibrations |
+| `full_standby.scn` | full tank: standby after 1 s, waves ignored, LED pattern, leaving standby with the button |
+| `top_up.scn` | standby restarts the pump 1 s after the level drops; a top-up runs 5 s past the full detection; dry run and button during a top-up |
+| `level_threshold.scn` | exact level threshold (700) in both directions, peak to peak measurement with an offset |
+| `level_pulse.scn` | symmetrical probe pulse in every state |
+| `timeout.scn`, `top_up_timeout.scn` | 10 min maximum pump run time, after a start with the button and out of standby |
+| `frost.scn` | off after 1 s at 1000 or more, 999 allowed, inrush current ignored, stable off state, standby ends |
+| `calibration.scn` | the procedure in the main README: hold times, LED patterns, stored values, reboot, new threshold in use |
+| `calibration_invalid.scn` | a difference of 100 or less ends in the error state, 101 is accepted |
+| `calibration_abort.scn` | abort with a short press at every step, with and without a valid calibration |
+| `calibration_timeout.scn` | the calibration ends after 10 min without an action, with and without a valid calibration |
+| `calibration_entry.scn` | calibration started while pumping and in standby; level ignored, frost protection active |
+| `cli.scn` | `s`, `.`, `r`, `h`, unknown command |
+| `cli_nvm.scn` | `n` stores and applies values, argument count, an invalid pair stops the pump |
+| `power_loss.scn` | after a power loss in any state the pump stays off, calibration kept |
+| `power_save.scn` | the CPU sleeps more than 90 % of the time, watchdog enabled with 8 s |
+
+`cli_nvm.scn` also pins today's behaviour that setting valid values with `n` does not leave the error state until a reboot.
+
+### Open issues (`sim/scenarios/issues/`)
+
+A scenario for a known firmware issue describes the expected behaviour and fails until the issue is fixed. These scenarios are not part of `make test`. When an issue is fixed, its scenario moves into `sim/scenarios/`. All of them were checked both ways: they fail on firmware 3.5.0 and pass, together with all regular scenarios, on a scratch build with prototype fixes.
+
+| Scenario | Issue |
+|---|---|
+| `calibration_no_current.scn` | `Nvm.iPump - 100` wraps around for a pumping current below 100: a calibration without pump current, or with the dry run current above the pumping current, is accepted |
+| `calibration_frost_exit.scn` | when the frost protection ends a calibration, the data is not validated: an uncalibrated controller goes to the off state and the button starts the pump |
+| `level_inverted.scn` | the level signal `high - low` is unsigned: if low is slightly above high, a full tank looks not full and the pump runs on |
+| `cli_nvm_index.scn` | `n <idx> <value>` does not check the index and overwrites other variables in RAM |
+| `boot_pump_pulse.scn` | D9 becomes an output while its PORTB bit is still set: the MOSFET gate is driven high for some microseconds at every boot |
+
+### Validation
+
+The scenarios were validated with 50 planted firmware bugs (timings, thresholds and comparisons, state transitions, LED patterns, EEPROM, pin configuration, watchdog, sleep, libraries): all are caught. Line coverage of `smart-pump.ino`: everything except the `default:` branch of the state machine, which cannot be reached.
+
+## Simulated hardware
+
+| Hardware | Simulation |
+|---|---|
+| Push button D11 | `button down` connects the pin to ground, `button up` leaves it floating: only the firmware's pull-up makes it read high |
+| Pump MOSFET D9, LED D10, probe pulse D8 | high only while the pin is an output and driven high; every edge is recorded |
+| Pump current A2 | ADC counts (1.1 V reference), one value with the MOSFET on (default 600), one with it off (default 0) |
+| Level probe A3 | ADC counts, one value with the probe pulse high (default 920, dry probe), one with it low (default 0) |
+| Serial port | 115200 baud, lines sent with CR LF, all output captured |
+| EEPROM | starts erased (0xFF), survives `reboot` |
+| Watchdog | any reset other than `reboot` fails the scenario |
+
+## Scenario commands
+
+One command per line, `#` starts a comment. Durations: `ms`, `s`, `min`, `h` (one unit per value). Text arguments are taken as written, spaces included.
+
+Drive the simulation:
+
+| Command | Meaning |
+|---|---|
+| `run <duration>` | simulate |
+| `run until pump\|led on\|off [max <duration>]` | simulate until the output has this level (default max 1 min); fails on timeout |
+| `run until serial <text> [max <duration>]` | simulate until the serial output since the last `send` or `mark` contains text |
+| `press <duration>` | hold the button that long and release it |
+| `button down\|up` | hold or release the button |
+| `current <on> [<off>]` | pump current in ADC counts with the MOSFET on / off |
+| `level <high> [<low>]` | level probe in ADC counts with the pulse high / low; the firmware uses the difference (above 700: not full) |
+| `send <text>` | send a command line |
+| `mark` | later `serial`, `pump-starts` and `sleep` checks look only at what happens from now on |
+| `nvm <field> <value>` | patch `iDry`, `iPump`, `iLast` or `levelLast` in EEPROM; read by the firmware at boot, so use it before the first `run` or before a `reboot` |
+| `reboot` | power-on reset, EEPROM kept |
+| `print [serial]` | print the outputs (and the serial output); debugging, no check |
+
+Check:
+
+| Command | Passes if |
+|---|---|
+| `expect pump on\|off` | the MOSFET is on / off now |
+| `expect pump-starts <n>` | the MOSFET was switched on n times since the last `mark` |
+| `expect state <name>` | sends `s`; the state is `error`, `off`, `standby`, `pump`, `cal-pump` or `cal-dry` |
+| `expect led on\|off` | the LED is steady for at least 3 s |
+| `expect led blink <on ms> <off ms>` | the last complete phases match within 10 % (let two periods pass after a pattern change) |
+| `expect level-pulse <min ms> <max ms>` | both phases of the probe pulse are in the range |
+| `expect status <key> <min> [<max>]` | sends `s` and checks a value (`State`, `MOSFET`, `I_adc`, `L_adc_h`, `L_adc_l`, `L_adc`) |
+| `expect config <key> <min> [<max>]` | sends `r` and checks a value (`I_dry`, `I_pump`, `I_thr_dry`) |
+| `expect nvm <field> <min> [<max>]` | the value in EEPROM is in the range |
+| `expect serial <text>` / `expect no-serial <text>` | the output since the last `send` or `mark` contains / does not contain text |
+| `expect pin <D0..D13\|A0..A5> input\|input-pullup\|output\|output-low` | the pin is configured that way |
+| `expect watchdog <ms>` | nominal watchdog timeout (`WDTO_8S` = 8192), 0: off |
+| `expect sleep <min %>` | the CPU was asleep at least this share of the time since the last `mark` |
+
+### Adding a scenario
+
+1. Write `sim/scenarios/<feature>.scn`, starting with a comment that says what is checked.
+2. Check that it fails when the behaviour it covers is broken: build a mutant firmware in a scratch copy of the repository and run the scenario with `FIRMWARE_ELF=`.
+
+A fix of firmware behaviour gets a scenario (or a changed one) that fails without the fix.
+
+### Gotchas
+
+- The averaged ADC values update every ~65 ms, the level signal every ~130 ms: a "1 s" detection takes 1.0 to 1.2 s. Leave that margin.
+- Button debouncing takes ~45 ms for each press and release: wait 100 ms after a `press`.
+- Every serial byte wakes the CPU, so serial traffic speeds up the ADC averaging and shortens the current probe pulse. Check `level-pulse` before a query, not right after it.
+- The boot pulse on D9 (see open issues) counts as a pump start: `mark` after the boot before using `expect pump-starts`.
+
+### Known simulation limits
+
+- The `Nvm` field order and the `G.state` numbers are hard-coded in `sim/board.c` (`nvmField ()`) and `sim/scenario.c` (`states`); update them with the firmware.
+- Not covered: the analog side (probe network, shunt filter, supply), the bootloader and upload, builds with `SIM` or `SAVE_LAST_VALUES`, the `millis ()` rollover after 49.7 days.

@@ -1,0 +1,28 @@
+# First power-up with a blank EEPROM: banner, then the error state because there is no
+# valid calibration. The pump stays off, the LED blinks 500 ms on / 100 ms off and a
+# short button press does nothing. Nothing is written to the EEPROM.
+
+run until serial S M A R T  P U M P max 1s
+run until serial 'h' for help max 1s
+expect serial V 3.
+run 2s
+mark
+expect state error
+expect led blink 500 100
+expect config I_dry 65535
+expect config I_pump 65535
+
+press 200ms
+run 2s
+expect state error
+expect pump off
+expect pump-starts 0
+
+# A high current reading does not leave the error state either (frost protection)
+current 1023 1023
+run 3s
+expect state error
+expect led blink 500 100
+expect pump-starts 0
+expect nvm iDry 65535
+expect nvm iPump 65535

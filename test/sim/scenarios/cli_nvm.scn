@@ -1,0 +1,67 @@
+# n <idx> <value> writes a calibration value (0 = I_dry, 1 = I_pump) to the EEPROM and
+# applies it at once. A wrong number of arguments changes nothing.
+
+nvm iPump 600                           # calibrated: dry run threshold (600 + 200) / 2 = 400
+nvm iDry 200
+run 1s
+mark
+send n 0 300
+run 200ms
+expect serial Nvm[0] = 300
+expect nvm iDry 300
+expect nvm iPump 600
+expect config I_thr_dry 450
+send n 1 700
+run 200ms
+expect serial Nvm[1] = 700
+expect nvm iPump 700
+expect config I_thr_dry 500
+expect state off
+send n 3 55                             # last field of the struct
+run 200ms
+expect serial Nvm[3] = 55
+expect nvm levelLast 55
+expect nvm iDry 300
+expect nvm iPump 700
+
+send n
+run 200ms
+expect no-serial Nvm
+send n 1
+run 200ms
+expect no-serial Nvm
+expect nvm iDry 300
+expect nvm iPump 700
+
+# The running pump uses the new threshold
+current 450
+send n 0 100                            # threshold 400
+run 200ms
+press 100ms
+run 5s
+expect pump on
+send n 0 300                            # threshold 500
+run until pump off max 1500ms
+expect state off
+
+# An invalid pair stops the running pump: error state
+current 600
+press 100ms
+run 2s
+expect pump on
+send n 0 600
+run 200ms
+expect pump off
+expect state error
+run 2s
+expect led blink 500 100
+
+# Today's behaviour: a valid value alone does not leave the error state, a reboot does
+send n 0 200
+run 1s
+expect state error
+reboot
+run 1s
+expect state off
+expect config I_dry 200
+expect config I_pump 700

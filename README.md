@@ -69,6 +69,9 @@ Raise the pump above water level to ensure it is running dry, then long-press th
 
 If the LED stays constantly lit and briefly turns off twice per second, then calibration procedure has been faulty and needs to be repeated.
 
+## Regression Tests
+
+`make test` builds the firmware and runs it on a simulated ATmega328P (simavr) against the scenarios in `test/sim/scenarios`. See [test/README.md](test/README.md) for the setup and the scenario commands.
 
 ## Circuit Diagram
 

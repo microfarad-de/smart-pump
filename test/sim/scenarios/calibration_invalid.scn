@@ -1,0 +1,45 @@
+# The dry run current must be more than 100 below the pumping current, otherwise the
+# calibration ends in the error state (also after a reboot) and has to be repeated.
+
+nvm iPump 600                           # calibrated: dry run threshold (600 + 200) / 2 = 400
+nvm iDry 200
+run 1s
+mark
+press 5500ms
+run 1s
+expect state cal-pump
+press 1200ms                            # pumping current 600
+run 1s
+expect state cal-dry
+current 500                             # difference exactly 100: refused
+run 1s
+press 1200ms
+run 3s
+expect state error
+expect pump off
+expect led blink 500 100
+expect nvm iPump 600
+expect nvm iDry 500
+press 100ms
+run 1s
+expect pump off
+reboot
+run 1s
+expect state error
+
+# Repeated with a difference of 101
+current 600
+press 5500ms
+run 1s
+expect state cal-pump
+press 1200ms
+run 1s
+current 499
+run 1s
+press 1200ms
+run 1s
+expect state off
+expect config I_thr_dry 549
+reboot
+run 1s
+expect state off
