@@ -61,6 +61,7 @@ FAIL  calibration_timeout.scn (simulated 1516 s in 8.7 s)
 | `full_standby.scn` | full tank: standby after 1 s, waves ignored, LED pattern, leaving standby with the button |
 | `top_up.scn` | standby restarts the pump 1 s after the level drops; a top-up runs 5 s past the full detection; dry run and button during a top-up |
 | `level_threshold.scn` | exact level threshold (700) in both directions, peak to peak measurement with an offset |
+| `level_inverted.scn` | a low reading above the high reading counts as a full tank, while pumping and in standby (regression test for the fixed wrap-around of the level signal) |
 | `level_pulse.scn` | symmetrical probe pulse in every state |
 | `timeout.scn`, `top_up_timeout.scn` | 10 min maximum pump run time, after a start with the button and out of standby |
 | `frost.scn` | off after 1 s at 1000 or more, 999 allowed, inrush current ignored, stable off state, standby ends |
@@ -84,7 +85,6 @@ A scenario for a known firmware issue describes the expected behaviour and fails
 
 | Scenario | Issue |
 |---|---|
-| `level_inverted.scn` | the level signal `high - low` is unsigned: if low is slightly above high, a full tank looks not full and the pump runs on |
 | `cli_nvm_index.scn` | `n <idx> <value>` does not check the index and overwrites other variables in RAM |
 | `boot_pump_pulse.scn` | D9 becomes an output while its PORTB bit is still set: the MOSFET gate is driven high for some microseconds at every boot |
 

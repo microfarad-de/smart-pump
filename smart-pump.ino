@@ -241,15 +241,15 @@ void loop () {
     level = levelPulse ();
     if (level == LEVEL_HIGH) {
       G.levelAdcValH = Adc.result[LEVEL_APIN];
-      G.levelAdcVal = G.levelAdcValH - G.levelAdcValL;
     }
     else if (level == LEVEL_LOW) {
       G.levelAdcValL = Adc.result[LEVEL_APIN];
       #ifdef SIM
       if (G.levelAdcValL > 511) G.levelAdcValL = 1023 - G.levelAdcValL;
       #endif
-      G.levelAdcVal = G.levelAdcValH - G.levelAdcValL;
     }
+    // The difference would wrap around for H < L (unsigned)
+    G.levelAdcVal = G.levelAdcValH > G.levelAdcValL ? G.levelAdcValH - G.levelAdcValL : 0;
   }
 
   // If iAdcVal exceeds ADC_I_FROST_THR for MEAS_DURATION,
