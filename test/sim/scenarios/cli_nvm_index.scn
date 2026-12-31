@@ -4,8 +4,8 @@
 
 nvm iPump 600                           # calibrated: dry run threshold (600 + 200) / 2 = 400
 nvm iDry 200
-nvm reserved0 11
-nvm reserved1 22
+nvm traceLevel 0
+nvm reserved0 22
 run 1s
 send n 4 1234                           # first index behind the struct
 run 200ms
@@ -22,8 +22,8 @@ expect config I_pump 600
 expect config I_thr_dry 400
 expect nvm iDry 200
 expect nvm iPump 600
-expect nvm reserved0 11
-expect nvm reserved1 22
+expect nvm traceLevel 0
+expect nvm reserved0 22
 
 # Everything still works
 expect state off

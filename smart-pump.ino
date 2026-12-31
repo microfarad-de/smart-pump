@@ -86,6 +86,8 @@
 #define TRACE_EEPROM_ADDR          64  // Start address of the trace log in EEPROM, leaves room for Nvm to grow
 #define TRACE_BUF_SIZE            200  // Trace log size in messages, 4 bytes each
 #define TRACE_CURRENT_DELAY      5000  // Time in ms after the pump start for logging the pump current
+#define TRACE_LEVEL_DEFAULT         1  // Default trace level, 0: trace log disabled
+#define TRACE_LEVEL_MAX             1  // Highest trace level
 
 
 /*
@@ -132,6 +134,19 @@ static_assert (sizeof (traceMsgList) / sizeof (traceMsgList[0]) == TRC_COUNT, "t
 
 
 /*
+ * Trace macros
+ * TRACE (level, message) or TRACE (level, message, value): write a message to the trace log
+ * if the trace level is at least the given level
+ * Wrapped in do { } while (0) so that TRACE (...); is a single statement, also in an
+ * if/else without braces
+ */
+#define TRACE2(level, msg)       do { if (Nvm.traceLevel >= (level)) Trace.log (msg); } while (0)
+#define TRACE3(level, msg, val)  do { if (Nvm.traceLevel >= (level)) Trace.log (msg, val); } while (0)
+#define GET_MACRO(_1, _2, _3, NAME, ...) NAME
+#define TRACE(...) GET_MACRO (__VA_ARGS__, TRACE3, TRACE2) (__VA_ARGS__)
+
+
+/*
  * Global variables
  */
 struct {
@@ -159,7 +174,8 @@ struct {
   uint16_t iDry;         // ADC reading when the pump is running dry
   uint16_t iPump;        // ADC reading for regular pumping operation
                          // Note: iDry < iPump
-  uint16_t reserved[2];  // Reserved for future use
+  uint16_t traceLevel;   // Trace level, 0: trace log disabled
+  uint16_t reserved[1];  // Reserved for future use
 } Nvm;
 static_assert (sizeof (Nvm) <= TRACE_EEPROM_ADDR, "Nvm overlaps with the trace log");
 
@@ -198,6 +214,7 @@ int     cmdShow     (int argc, char **argv);
 int     cmdRom      (int argc, char **argv);
 int     cmdSetNvm   (int argc, char **argv);
 int     cmdTrace    (int argc, char **argv);
+int     cmdTraceLvl (int argc, char **argv);
 void    printVersion (uint8_t indent);
 
 
@@ -243,6 +260,7 @@ void setup () {
   Cli.newCmd     ("r"   , "Show the calibration data"                , cmdRom);
   Cli.newCmd     ("n"   , "Set NVM value (arg: <idx> <value>)"       , cmdSetNvm);
   Cli.newCmd     ("t"   , "Print the trace log (arg: [<latest n>])"  , cmdTrace);
+  Cli.newCmd     ("tl"  , "Print or set trace level (arg: [0..1])"   , cmdTraceLvl);
 
   AdcPin_t adcPins[NUM_APINS] = {I_APIN, LEVEL_APIN};
   Adc.initialize (ADC_PRESCALER_128, ADC_INTERNAL, ADC_AVG_SAMPLES, NUM_APINS, adcPins);
@@ -251,7 +269,7 @@ void setup () {
   Trace.initialize (TRACE_EEPROM_ADDR, TRACE_BUF_SIZE, TRACE_1S, traceMsgList, TRC_COUNT);
 
   nvmRead ();
-  Trace.log (TRC_POWER_ON);
+  TRACE (1, TRC_POWER_ON);
 }
 
 
@@ -327,7 +345,7 @@ void loop () {
       mosfetOff ();
       Led.blink (-1, 500, 100);
       traceOff ();
-      Trace.log (TRC_ERROR);
+      TRACE (1, TRC_ERROR);
       G.state = G.ERROR;
       [[fallthrough]]
     case G.ERROR:
@@ -352,7 +370,7 @@ void loop () {
     case G.STANDBY_E:
       mosfetOff ();
       Led.blink (-1, 100, 1900);
-      Trace.log (TRC_STANDBY, G.levelAdcVal);
+      TRACE (1, TRC_STANDBY, G.levelAdcVal);
       levelMeasTs = ts;
       topUpTs     = ts;
       standby     = true;
@@ -377,7 +395,7 @@ void loop () {
     case G.PUMP_E:
       mosfetOn ();
       Led.turnOn ();
-      Trace.log (standby ? TRC_PUMP_TOP_UP : TRC_PUMP_BUTTON);
+      TRACE (1, standby ? TRC_PUMP_TOP_UP : TRC_PUMP_BUTTON);
       dryMeasTs   = ts;
       levelMeasTs = ts;
       pumpTs      = ts;
@@ -386,7 +404,7 @@ void loop () {
       [[fallthrough]]
     case G.PUMP:
       if (!iLogged && ts - pumpTs > TRACE_CURRENT_DELAY) {
-        Trace.log (TRC_CURRENT, G.iAdcVal);
+        TRACE (1, TRC_CURRENT, G.iAdcVal);
         iLogged = true;
       }
 
@@ -417,7 +435,7 @@ void loop () {
     case G.CAL_E:
       mosfetOn ();
       Led.blink (-1, 500, 500);
-      Trace.log (TRC_CAL);
+      TRACE (1, TRC_CAL);
       calTs = ts;
       G.state = G.CAL_I_PUMP;
       [[fallthrough]]
@@ -513,7 +531,7 @@ void goOff (uint8_t reason) {
  */
 void traceOff (void) {
   if (G.offReason == TRC_COUNT) return;
-  Trace.log (G.offReason, G.offCurrent);
+  TRACE (1, G.offReason, G.offCurrent);
   G.offReason = TRC_COUNT;
 }
 
@@ -543,6 +561,7 @@ void nvmValidate (void) {
   // iPump - 100 would wrap around for iPump < 100 (unsigned)
   if (Nvm.iPump < 100 || Nvm.iDry >= Nvm.iPump - 100) G.state = G.ERROR_E;
   G.iThrDry  = (Nvm.iDry + Nvm.iPump) / 2;
+  if (Nvm.traceLevel > TRACE_LEVEL_MAX) Nvm.traceLevel = TRACE_LEVEL_DEFAULT;
 }
 
 
@@ -624,6 +643,22 @@ int cmdTrace (int argc, char **argv) {
   Serial.println (F("Trace log:"));
   if (argc > 1) Trace.dump (atoi (argv[1]));
   else          Trace.dump ();
+  return 0;
+}
+
+
+/*
+ * CLI command for printing or setting the trace level
+ */
+int cmdTraceLvl (int argc, char **argv) {
+  if (argc > 1) {
+    Nvm.traceLevel = atoi (argv[1]);
+    if (Nvm.traceLevel > TRACE_LEVEL_MAX) Nvm.traceLevel = TRACE_LEVEL_DEFAULT;
+    // Not nvmWrite (): validating the calibration data here could end a running calibration
+    eepromWrite (0x0, (uint8_t*)&Nvm, sizeof (Nvm));
+  }
+  Cli.xprintf ("Trace level = %u\r\n", Nvm.traceLevel);
+  Serial.println ("");
   return 0;
 }
 

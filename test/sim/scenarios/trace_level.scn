@@ -1,0 +1,99 @@
+# Trace level (command tl): 0 disables the trace log, 1 enables it (default, also for an
+# EEPROM without a valid level). It is stored in EEPROM. The stored messages can still be
+# printed while the log is disabled, and the time goes on.
+
+nvm iPump 600                           # calibrated: dry run threshold (600 + 200) / 2 = 400
+nvm iDry 200
+run 1s
+send tl
+run 100ms
+expect serial Trace level = 1
+expect nvm traceLevel 65535             # only printed, not written
+
+# Disabled: no message of a complete pump run, nothing is written
+send tl 0
+run 100ms
+expect serial Trace level = 0
+expect nvm traceLevel 0
+expect nvm iDry 200
+expect nvm iPump 600
+mark
+press 100ms
+run 7s
+expect pump on
+level 300
+run 2s
+expect state standby
+level 920
+run until pump on max 1500ms
+current 200
+run until pump off max 1500ms
+expect state off
+run 200ms
+expect eeprom-writes 0
+send t
+run 200ms
+expect serial Power on
+expect no-serial PUMP
+expect no-serial I=
+expect no-serial STANDBY
+expect no-serial OFF
+expect serial now
+
+# Kept over a power-up, which is not logged
+current 600
+reboot
+mark
+run 57s
+expect eeprom-writes 0
+send tl
+run 100ms
+expect serial Trace level = 0
+
+# Enabled again: the next message has the time since power-up
+send tl 1
+run 100ms
+expect serial Trace level = 1
+expect nvm traceLevel 1
+run 4s
+press 100ms
+run 200ms
+send t 1
+run 200ms
+expect serial   0d 00:01:01  PUMP button
+press 100ms
+run 500ms
+
+# Invalid levels select the default
+send tl 0
+run 100ms
+send tl 2
+run 100ms
+expect serial Trace level = 1
+expect nvm traceLevel 1
+send tl 0
+run 100ms
+send tl -1
+run 100ms
+expect serial Trace level = 1
+
+# Without a valid calibration: setting the level neither logs the error again nor ends a
+# running calibration
+nvm iPump 65535
+nvm iDry 65535
+reboot
+run 1s
+expect state error
+mark
+send tl 1
+run 200ms
+expect eeprom-writes 0
+expect state error
+press 5500ms
+run 1s
+expect state cal-pump
+send tl 0
+run 200ms
+expect state cal-pump
+expect pump on
+expect nvm traceLevel 0

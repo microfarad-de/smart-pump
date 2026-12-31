@@ -81,6 +81,7 @@ FAIL  calibration_timeout.scn (simulated 1516 s in 8.7 s)
 | `trace_events.scn` | trace log: time stamps, power on, pump on, pump current after 5 s, standby, top-up; kept over a power loss; `t <n>` prints the latest messages |
 | `trace_calibration.scn`, `trace_error.scn` | trace log: calibration started, completed, aborted; error state |
 | `trace_timing.scn` | the pump is switched off before the log is written; nothing is written without an event |
+| `trace_level.scn` | `tl` disables and enables the trace log, stored in EEPROM; invalid levels select the default; no side effect on the error state or a running calibration |
 | `trace_overflow.scn` | a full log overwrites its oldest messages and leaves the calibration data untouched |
 | `cli.scn` | `s`, `.`, `r`, `h`, unknown command |
 | `cli_nvm.scn` | `n` stores and applies values, argument count, an invalid pair stops the pump |
@@ -100,7 +101,7 @@ There are no open issue scenarios at the moment: the five found in version 3.5.0
 
 ### Validation
 
-The scenarios were validated with 76 planted firmware bugs (timings, `millis ()` rollover, trace log, thresholds and comparisons, state transitions, LED patterns, EEPROM, pin configuration, watchdog, sleep, libraries): all are caught. Line coverage of `smart-pump.ino`: everything except the `default:` branch of the state machine, which cannot be reached.
+The scenarios were validated with 82 planted firmware bugs (timings, `millis ()` rollover, trace log, thresholds and comparisons, state transitions, LED patterns, EEPROM, pin configuration, watchdog, sleep, libraries): all are caught. Line coverage of `smart-pump.ino`: everything except the `default:` branch of the state machine, which cannot be reached.
 
 ## Simulated hardware
 
@@ -131,7 +132,7 @@ Drive the simulation:
 | `level <high> [<low>]` | level probe in ADC counts with the pulse high / low; the firmware uses the difference (above 700: not full) |
 | `send <text>` | send a command line |
 | `mark` | later `serial`, `pump-starts`, `eeprom-writes` and `sleep` checks look only at what happens from now on |
-| `nvm <field> <value>` | patch `iDry`, `iPump`, `reserved0` or `reserved1` in EEPROM; read by the firmware at boot, so use it before the first `run` or before a `reboot` |
+| `nvm <field> <value>` | patch `iDry`, `iPump`, `traceLevel` or `reserved0` in EEPROM; read by the firmware at boot, so use it before the first `run` or before a `reboot` |
 | `reboot` | power-on reset, EEPROM kept |
 | `rollover <duration>` | `millis ()` rolls over to 0 after this time. The jump of the counter ends every running time limit: use it in the off state with the button released |
 | `print [serial]` | print the outputs (and the serial output); debugging, no check |

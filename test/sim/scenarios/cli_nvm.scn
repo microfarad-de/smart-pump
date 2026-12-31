@@ -20,7 +20,7 @@ expect state off
 send n 3 55                             # last field of the struct
 run 200ms
 expect serial Nvm[3] = 55
-expect nvm reserved1 55
+expect nvm reserved0 55
 expect nvm iDry 300
 expect nvm iPump 700
 
