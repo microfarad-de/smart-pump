@@ -33,6 +33,7 @@ expect serial Commands:
 expect serial : Show real time readings
 expect serial : Show the calibration data
 expect serial : Set NVM value (arg: <idx> <value>)
+expect serial : Print the trace log
 expect serial : Help
 send foo
 run 100ms

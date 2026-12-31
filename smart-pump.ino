@@ -33,13 +33,13 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  *
- * Version: 3.5.1
- * Date:    December 30, 2026
+ * Version: 3.6.0
+ * Date:    December 31, 2026
  */
 
 #define VERSION_MAJOR 3  // Major version
-#define VERSION_MINOR 5  // Minor version
-#define VERSION_MAINT 1  // Maintenance version
+#define VERSION_MINOR 6  // Minor version
+#define VERSION_MAINT 0  // Maintenance version
 
 
 #include <Arduino.h>
@@ -50,6 +50,7 @@
 #include "src/Led/Led.h"
 #include "src/Nvm/Nvm.h"
 #include "src/Button/Button.h"
+#include "src/Trace/Trace.h"
 
 
 
@@ -69,7 +70,6 @@
  * Configuration parameters
  */
 //#define SIM                          // Simulator build
-//#define SAVE_LAST_VALUES             // Save last read current and level values to EEPROM
 #define SERIAL_BAUD            115200  // Serial communication baud rate
 #define ADC_AVG_SAMPLES            16  // Number of ADC samples to be averaged
 #define ADC_I_FROST_THR          1000  // ADC current reading threshold for triggering frost protection
@@ -83,6 +83,52 @@
 #define TOP_UP_DELAY                0  // Delay in seconds before restarting the pump after going into the standby state
 #define STANDBY_DELAY               5  // Delay in seconds before going into the standby state
 #define LEVEL_PULSE_PERIOD        100  // Period in ms of the level probe power pulse
+#define TRACE_EEPROM_ADDR          64  // Start address of the trace log in EEPROM, leaves room for Nvm to grow
+#define TRACE_BUF_SIZE            200  // Trace log size in messages, 4 bytes each
+#define TRACE_CURRENT_DELAY      5000  // Time in ms after the pump start for logging the pump current
+
+
+/*
+ * Trace messages, stored in EEPROM as numbers: add new messages at the end only
+ */
+enum TraceMsg_e {
+  TRC_POWER_ON,
+  TRC_PUMP_BUTTON,
+  TRC_PUMP_TOP_UP,
+  TRC_CURRENT,
+  TRC_STANDBY,
+  TRC_OFF_BUTTON,
+  TRC_OFF_DRY,
+  TRC_OFF_FROST,
+  TRC_OFF_TIMEOUT,
+  TRC_CAL,
+  TRC_OFF_CAL,
+  TRC_ERROR,
+  TRC_COUNT
+};
+
+
+/*
+ * Trace message texts, in the order of TraceMsg_e
+ * Kept short to speed up printing, see README.md for the description
+ * Capitals: the state that has been entered
+ * I: pump current, L: tank level (ADC reading values)
+ */
+const char *traceMsgList[] = {
+  "Power on",
+  "PUMP button",
+  "PUMP top-up",
+  "I=%u",
+  "STANDBY L=%u",
+  "OFF button I=%u",
+  "OFF dry I=%u",
+  "OFF frost I=%u",
+  "OFF timeout I=%u",
+  "CAL",
+  "OFF cal done I=%u",
+  "ERROR cal invalid"
+};
+static_assert (sizeof (traceMsgList) / sizeof (traceMsgList[0]) == TRC_COUNT, "traceMsgList does not match TraceMsg_e");
 
 
 /*
@@ -101,6 +147,8 @@ struct {
   uint16_t levelAdcVal;       // ADC water level probe reading peak to peak
   uint16_t mosfet;            // MOSFET switch state
   uint16_t iThrDry;           // Current threshold for dry run detection
+  uint8_t  offReason = TRC_COUNT;  // Trace message for entering the off state, TRC_COUNT: none
+  uint16_t offCurrent;        // ADC pump current reading value when the off state was requested
 } G;
 
 
@@ -108,12 +156,12 @@ struct {
  * Parameters stored in EEPROM (non-volatile memory)
  */
 struct {
-  uint16_t iDry;       // ADC reading when the pump is running dry
-  uint16_t iPump;      // ADC reading for regular pumping operation
-                       // Note: iDry < iPump
-  uint16_t iLast;      // Last registered current before switching to standy state
-  uint16_t levelLast;  // Last registered onboard tank level value
+  uint16_t iDry;         // ADC reading when the pump is running dry
+  uint16_t iPump;        // ADC reading for regular pumping operation
+                         // Note: iDry < iPump
+  uint16_t reserved[2];  // Reserved for future use
 } Nvm;
+static_assert (sizeof (Nvm) <= TRACE_EEPROM_ADDR, "Nvm overlaps with the trace log");
 
 
 /*
@@ -131,6 +179,7 @@ typedef enum {
  */
 ButtonClass Button;
 LedClass    Led;
+TraceClass  Trace;
 
 
 /*
@@ -138,7 +187,8 @@ LedClass    Led;
  */
 Level_e levelPulse  (void);
 void    powerSave   (void);
-void    saveLastVal (void);
+void    goOff       (uint8_t reason);
+void    traceOff    (void);
 void    nvmRead     (void);
 void    nvmWrite    (void);
 void    nvmValidate (void);
@@ -147,6 +197,7 @@ void    mosfetOn    (void);
 int     cmdShow     (int argc, char **argv);
 int     cmdRom      (int argc, char **argv);
 int     cmdSetNvm   (int argc, char **argv);
+int     cmdTrace    (int argc, char **argv);
 void    printVersion (uint8_t indent);
 
 
@@ -191,13 +242,16 @@ void setup () {
   Cli.newCmd     ("."   , ""                                         , cmdShow);
   Cli.newCmd     ("r"   , "Show the calibration data"                , cmdRom);
   Cli.newCmd     ("n"   , "Set NVM value (arg: <idx> <value>)"       , cmdSetNvm);
+  Cli.newCmd     ("t"   , "Print the trace log (arg: [<latest n>])"  , cmdTrace);
 
   AdcPin_t adcPins[NUM_APINS] = {I_APIN, LEVEL_APIN};
   Adc.initialize (ADC_PRESCALER_128, ADC_INTERNAL, ADC_AVG_SAMPLES, NUM_APINS, adcPins);
   Button.initialize (BUTTON_PIN, LOW, DEBOUNCE_SAMPLES);
   Led.initialize (LED_PIN);
+  Trace.initialize (TRACE_EEPROM_ADDR, TRACE_BUF_SIZE, TRACE_1S, traceMsgList, TRC_COUNT);
 
   nvmRead ();
+  Trace.log (TRC_POWER_ON);
 }
 
 
@@ -212,6 +266,7 @@ void loop () {
   static uint32_t pumpTs      = 0;
   static uint32_t frostTs     = 0;
   static bool     standby     = false;
+  static bool     iLogged     = false;
   Level_e         level;
   uint32_t ts = millis ();
 
@@ -219,6 +274,7 @@ void loop () {
   Button.read ();
   Button.rising ();
   Led.loopHandler ();
+  Trace.loopHandler ();
 
   if ( G.state < G.CAL_E) {
     if (Button.longPress (CAL_PRESS_DURATION)) {
@@ -227,11 +283,11 @@ void loop () {
   }
   else {
     if (Button.falling ()) {
-      G.state = G.OFF_E;
+      goOff (TRC_OFF_BUTTON);
       nvmValidate ();
     }
     if (ts - calTs > PUMP_TIMEOUT * 60000) {
-      G.state = G.OFF_E;
+      goOff (TRC_OFF_TIMEOUT);
       nvmValidate ();
     }
   }
@@ -260,7 +316,7 @@ void loop () {
   }
   else if (ts - frostTs > MEAS_DURATION && G.state > G.OFF) {
     bool cal = G.state >= G.CAL_E;
-    G.state = G.OFF_E;
+    goOff (TRC_OFF_FROST);
     if (cal) nvmValidate ();
   }
 
@@ -270,6 +326,8 @@ void loop () {
     case G.ERROR_E:
       mosfetOff ();
       Led.blink (-1, 500, 100);
+      traceOff ();
+      Trace.log (TRC_ERROR);
       G.state = G.ERROR;
       [[fallthrough]]
     case G.ERROR:
@@ -280,6 +338,7 @@ void loop () {
       mosfetOff ();
       Led.turnOff ();
       Led.blink (1, 100, 0);
+      traceOff ();
       standby = false;
       G.state = G.OFF;
       [[fallthrough]]
@@ -293,6 +352,7 @@ void loop () {
     case G.STANDBY_E:
       mosfetOff ();
       Led.blink (-1, 100, 1900);
+      Trace.log (TRC_STANDBY, G.levelAdcVal);
       levelMeasTs = ts;
       topUpTs     = ts;
       standby     = true;
@@ -300,7 +360,7 @@ void loop () {
       [[fallthrough]]
     case G.STANDBY:
       if (Button.falling()) {
-        G.state = G.OFF_E;
+        goOff (TRC_OFF_BUTTON);
       }
 
       // If levelAdcVal exceeds ADC_LEVEL_LOW_THR for more than MEAS duration,
@@ -317,22 +377,27 @@ void loop () {
     case G.PUMP_E:
       mosfetOn ();
       Led.turnOn ();
+      Trace.log (standby ? TRC_PUMP_TOP_UP : TRC_PUMP_BUTTON);
       dryMeasTs   = ts;
       levelMeasTs = ts;
       pumpTs      = ts;
+      iLogged     = false;
       G.state     = G.PUMP;
       [[fallthrough]]
     case G.PUMP:
+      if (!iLogged && ts - pumpTs > TRACE_CURRENT_DELAY) {
+        Trace.log (TRC_CURRENT, G.iAdcVal);
+        iLogged = true;
+      }
+
       if (Button.falling ()) {
-        saveLastVal ();
-        G.state = G.OFF_E;
+        goOff (TRC_OFF_BUTTON);
       }
 
       if (G.levelAdcVal > ADC_LEVEL_HIGH_THR) {
         levelMeasTs = ts;
       }
       else if (ts - levelMeasTs > (standby ? STANDBY_DELAY * 1000 : MEAS_DURATION)) {
-        saveLastVal ();
         G.state = G.STANDBY_E;
       }
 
@@ -340,13 +405,11 @@ void loop () {
         dryMeasTs = ts;
       }
       else if (ts - dryMeasTs > MEAS_DURATION) {
-        saveLastVal ();
-        G.state = G.OFF_E;
+        goOff (TRC_OFF_DRY);
       }
 
       if (ts - pumpTs > PUMP_TIMEOUT * 60000) {
-        saveLastVal ();
-        G.state = G.OFF_E;
+        goOff (TRC_OFF_TIMEOUT);
       }
       break;
 
@@ -354,6 +417,7 @@ void loop () {
     case G.CAL_E:
       mosfetOn ();
       Led.blink (-1, 500, 500);
+      Trace.log (TRC_CAL);
       calTs = ts;
       G.state = G.CAL_I_PUMP;
       [[fallthrough]]
@@ -373,7 +437,7 @@ void loop () {
     case G.CAL_I_DRY:
       if (Button.longPress (APPLY_PRESS_DURATION)) {
         Nvm.iDry = G.iAdcVal;
-        G.state = G.OFF_E;
+        goOff (TRC_OFF_CAL);
         nvmWrite ();
       }
       break;
@@ -434,14 +498,23 @@ void powerSave (void) {
 
 
 /*
- * Save last I ADC value
+ * Request the off state, remember the reason (trace message) and the pump current
  */
-void saveLastVal (void) {
-#ifdef SAVE_LAST_VALUES
-  Nvm.iLast     = G.iAdcVal;
-  Nvm.levelLast = G.levelAdcVal;
-  nvmWrite ();
-#endif
+void goOff (uint8_t reason) {
+  G.state      = G.OFF_E;
+  G.offReason  = reason;
+  G.offCurrent = G.iAdcVal;
+}
+
+
+/*
+ * Write the reason for the off state to the trace log. This takes about 20 ms, so
+ * call it only after the pump has been turned off.
+ */
+void traceOff (void) {
+  if (G.offReason == TRC_COUNT) return;
+  Trace.log (G.offReason, G.offCurrent);
+  G.offReason = TRC_COUNT;
 }
 
 
@@ -515,10 +588,6 @@ int cmdRom (int argc, char **argv) {
   Cli.xprintf ("  I_dry     = %u\r\n", Nvm.iDry);
   Cli.xprintf ("  I_pump    = %u\r\n", Nvm.iPump);
   Cli.xprintf ("  I_thr_dry = %u\r\n", G.iThrDry);
-#ifdef SAVE_LAST_VALUES
-  Cli.xprintf ("  I_last    = %u\r\n", Nvm.iLast);
-  Cli.xprintf ("  L_last    = %u\r\n", Nvm.levelLast);
-#endif
   printVersion (2);
   Serial.println ("");
   return 0;
@@ -544,6 +613,17 @@ int cmdSetNvm (int argc, char **argv) {
   Cli.xprintf ("Nvm[%u] = %u\r\n", idx, ptr[idx]);
   Serial.println ("");
   nvmWrite ();
+  return 0;
+}
+
+
+/*
+ * CLI command for printing the trace log, all messages or only the latest ones
+ */
+int cmdTrace (int argc, char **argv) {
+  Serial.println (F("Trace log:"));
+  if (argc > 1) Trace.dump (atoi (argv[1]));
+  else          Trace.dump ();
   return 0;
 }
 

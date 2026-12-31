@@ -48,6 +48,7 @@
 #define REG_PORTB     0x25
 #define REG_DDRC      0x27
 #define REG_DDRD      0x2A
+#define REG_EECR      0x3F
 #define REG_WDTCSR    0x60
 
 /* Simulator and time */
@@ -56,7 +57,9 @@ static uint64_t cycleOffset;      // simulated cycles before the last reset (avr
 static uint64_t lastCycle;        // avr->cycle after the previous instruction, to detect a reset
 static int      resets, expectedResets;  // all resets, and those caused by board_reboot()
 static uint64_t sleepCycles;      // cycles spent asleep
-static uint16_t millisAddr;       // RAM address of the Arduino core's millis () counter, 0 if unknown
+static long     eepromWrites, eepromWritesPumping;  // bytes written since power-up, and those with the MOSFET on
+static int      eepromBusy;       // a byte was being programmed after the previous instruction
+static uint16_t millisAddr;      // RAM address of the Arduino core's millis () counter, 0 if unknown
 
 /* Inputs, re-applied after every reset (avr_reset clears the simulated peripherals) */
 static int      buttonPressed;
@@ -195,6 +198,21 @@ static void trackOutputs (void) {
 }
 
 
+/* Count the EEPROM bytes written: EEPE is set for the programming time of each byte */
+static void trackEeprom (void) {
+  int busy = (avr->data[REG_EECR] >> 1) & 1;
+  if (busy && !eepromBusy) {
+    eepromWrites++;
+    if (outputs[OUT_PUMP].level) eepromWritesPumping++;
+  }
+  eepromBusy = busy;
+}
+
+long board_eeprom_writes (int pumping) {
+  return pumping ? eepromWritesPumping : eepromWrites;
+}
+
+
 /*
  * Drive the inputs with the stored values and restart the serial feeder. Needed after
  * every reset: avr_reset() clears the simulated port inputs and the cycle timers.
@@ -278,6 +296,7 @@ int board_run_until (uint64_t cycle) {
     }
     lastCycle = avr->cycle;
     trackOutputs ();
+    trackEeprom ();
   }
   return 0;
 }
@@ -421,7 +440,7 @@ static uint8_t *eepromLive (void) {
  * all uint16_t, little endian, no CRC); NULL if unknown. Update it when Nvm changes.
  */
 static uint8_t *nvmField (const char *name) {
-  static const char *fields[] = { "iDry", "iPump", "iLast", "levelLast" };
+  static const char *fields[] = { "iDry", "iPump", "reserved0", "reserved1" };
   uint8_t *ee = eepromLive ();
   for (size_t i = 0; ee && i < sizeof fields / sizeof fields[0]; i++) {
     if (!strcmp (fields[i], name)) return ee + 2 * i;

@@ -1,0 +1,78 @@
+# Trace log of the calibration: start, completion, abort with the button, by the frost
+# protection and by the timeout, and the error state without a valid calibration.
+
+run 1s                                  # blank EEPROM
+send t
+run 200ms
+expect serial Power on
+expect serial ERROR cal invalid
+expect no-serial OFF
+
+# Completed
+current 610
+press 5500ms
+run 1s
+press 1200ms
+run 1s
+current 210
+run 1s
+press 1200ms
+run 500ms
+expect state off
+send t
+run 200ms
+expect serial "  CAL"
+expect serial OFF cal done I=210
+expect no-serial OFF button
+expect no-serial PUMP
+
+# Aborted with the button
+current 620
+press 5500ms
+run 1s
+press 100ms
+run 500ms
+send t
+run 200ms
+expect serial OFF button I=620
+
+# Ended by the frost protection
+press 5500ms
+run 1s
+current 1020
+run until pump off max 1500ms
+run 200ms
+send t
+run 200ms
+expect serial OFF frost I=1020
+expect no-serial OFF timeout
+
+# Timeout
+current 630
+button down
+run until pump on max 6s
+button up
+run 598s
+run until pump off max 4s
+run 200ms
+send t
+run 500ms
+expect serial OFF timeout I=630
+
+# Invalid result: completion and error
+reboot
+run 1s
+current 300
+press 5500ms
+run 1s
+press 1200ms
+run 1s
+current 290
+run 1s
+press 1200ms
+run 500ms
+expect state error
+send t 2
+run 200ms
+expect serial OFF cal done I=290
+expect serial ERROR cal invalid

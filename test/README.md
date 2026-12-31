@@ -77,6 +77,11 @@ FAIL  calibration_timeout.scn (simulated 1516 s in 8.7 s)
 | `calibration_timeout.scn` | the calibration ends after 10 min without an action, with and without a valid calibration |
 | `calibration_frost_exit.scn` | the frost protection ends a calibration in the error state without a valid calibration (regression test for the fixed missing validation), otherwise in the off state |
 | `calibration_entry.scn` | calibration started while pumping and in standby; level ignored, frost protection active |
+| `trace_off.scn` | the trace log shows the reason and the pump current of every stop: frost, dry run, button, timeout |
+| `trace_events.scn` | trace log: time stamps, power on, pump on, pump current after 5 s, standby, top-up; kept over a power loss; `t <n>` prints the latest messages |
+| `trace_calibration.scn`, `trace_error.scn` | trace log: calibration started, completed, aborted; error state |
+| `trace_timing.scn` | the pump is switched off before the log is written; nothing is written without an event |
+| `trace_overflow.scn` | a full log overwrites its oldest messages and leaves the calibration data untouched |
 | `cli.scn` | `s`, `.`, `r`, `h`, unknown command |
 | `cli_nvm.scn` | `n` stores and applies values, argument count, an invalid pair stops the pump |
 | `cli_nvm_index.scn` | `n` refuses an index outside 0..3 and changes nothing (regression test for the fixed missing check) |
@@ -95,7 +100,7 @@ There are no open issue scenarios at the moment: the five found in version 3.5.0
 
 ### Validation
 
-The scenarios were validated with 60 planted firmware bugs (timings, `millis ()` rollover, thresholds and comparisons, state transitions, LED patterns, EEPROM, pin configuration, watchdog, sleep, libraries): all are caught. Line coverage of `smart-pump.ino`: everything except the `default:` branch of the state machine, which cannot be reached.
+The scenarios were validated with 76 planted firmware bugs (timings, `millis ()` rollover, trace log, thresholds and comparisons, state transitions, LED patterns, EEPROM, pin configuration, watchdog, sleep, libraries): all are caught. Line coverage of `smart-pump.ino`: everything except the `default:` branch of the state machine, which cannot be reached.
 
 ## Simulated hardware
 
@@ -106,12 +111,12 @@ The scenarios were validated with 60 planted firmware bugs (timings, `millis ()`
 | Pump current A2 | ADC counts (1.1 V reference), one value with the MOSFET on (default 600), one with it off (default 0) |
 | Level probe A3 | ADC counts, one value with the probe pulse high (default 920, dry probe), one with it low (default 0) |
 | Serial port | 115200 baud, lines sent with CR LF, all output captured |
-| EEPROM | starts erased (0xFF), survives `reboot` |
+| EEPROM | starts erased (0xFF), survives `reboot`; writing a byte takes 3.4 ms as on the chip |
 | Watchdog | any reset other than `reboot` fails the scenario |
 
 ## Scenario commands
 
-One command per line, `#` starts a comment. Durations: `ms`, `s`, `min`, `h` (one unit per value). Text arguments are taken as written, spaces included.
+One command per line, `#` starts a comment. Durations: `ms`, `s`, `min`, `h` (one unit per value). Text arguments are taken as written, spaces included; put them in double quotes to keep leading spaces.
 
 Drive the simulation:
 
@@ -120,13 +125,13 @@ Drive the simulation:
 | `run <duration>` | simulate |
 | `run until pump\|led on\|off [max <duration>]` | simulate until the output has this level (default max 1 min); fails on timeout |
 | `run until serial <text> [max <duration>]` | simulate until the serial output since the last `send` or `mark` contains text |
-| `press <duration>` | hold the button that long and release it |
+| `press <duration> [<times> <pause>]` | hold the button that long and release it; optionally repeat it, with a pause after each release |
 | `button down\|up` | hold or release the button |
 | `current <on> [<off>]` | pump current in ADC counts with the MOSFET on / off |
 | `level <high> [<low>]` | level probe in ADC counts with the pulse high / low; the firmware uses the difference (above 700: not full) |
 | `send <text>` | send a command line |
-| `mark` | later `serial`, `pump-starts` and `sleep` checks look only at what happens from now on |
-| `nvm <field> <value>` | patch `iDry`, `iPump`, `iLast` or `levelLast` in EEPROM; read by the firmware at boot, so use it before the first `run` or before a `reboot` |
+| `mark` | later `serial`, `pump-starts`, `eeprom-writes` and `sleep` checks look only at what happens from now on |
+| `nvm <field> <value>` | patch `iDry`, `iPump`, `reserved0` or `reserved1` in EEPROM; read by the firmware at boot, so use it before the first `run` or before a `reboot` |
 | `reboot` | power-on reset, EEPROM kept |
 | `rollover <duration>` | `millis ()` rolls over to 0 after this time. The jump of the counter ends every running time limit: use it in the off state with the button released |
 | `print [serial]` | print the outputs (and the serial output); debugging, no check |
@@ -137,6 +142,8 @@ Check:
 |---|---|
 | `expect pump on\|off` | the MOSFET is on / off now |
 | `expect pump-starts <n>` | the MOSFET was switched on n times since the last `mark` |
+| `expect eeprom-writes <min> [<max>]` | this many EEPROM bytes were written since the last `mark` |
+| `expect eeprom-writes-pumping <min> [<max>]` | the same, only those written with the MOSFET on |
 | `expect state <name>` | sends `s`; the state is `error`, `off`, `standby`, `pump`, `cal-pump` or `cal-dry` |
 | `expect led on\|off` | the LED is steady for at least 3 s |
 | `expect led blink <on ms> <off ms>` | the last complete phases match within 10 % (let two periods pass after a pattern change) |
@@ -165,4 +172,4 @@ A fix of firmware behaviour gets a scenario (or a changed one) that fails withou
 ### Known simulation limits
 
 - The `Nvm` field order and the `G.state` numbers are hard-coded in `sim/board.c` (`nvmField ()`) and `sim/scenario.c` (`states`); update them with the firmware.
-- Not covered: the analog side (probe network, shunt filter, supply), the bootloader and upload, builds with `SIM` or `SAVE_LAST_VALUES`, an actual watchdog reset (only its configuration is checked).
+- Not covered: the analog side (probe network, shunt filter, supply), the bootloader and upload, builds with `SIM`, an actual watchdog reset (only its configuration is checked).

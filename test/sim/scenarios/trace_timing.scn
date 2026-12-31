@@ -1,0 +1,80 @@
+# Writing the trace log (3.4 ms per byte) never delays a stop: the pump is switched off
+# before the first byte is written. While pumping only the start and the current are logged.
+# Nothing is written while nothing happens.
+
+nvm iPump 600                           # calibrated: dry run threshold (600 + 200) / 2 = 400
+nvm iDry 200
+run 1s
+mark
+run 10min
+expect eeprom-writes 0
+
+# Pump on (with a service entry for the time) and pump current, then nothing
+press 100ms
+run 6s
+expect eeprom-writes-pumping 8 14
+mark
+run 10s
+expect eeprom-writes 0
+
+# Dry run
+current 200
+run until pump off max 1500ms
+run 200ms
+expect eeprom-writes 3 6
+expect eeprom-writes-pumping 0
+current 600
+
+# Frost
+press 100ms
+run 7s
+mark
+current 1020
+run until pump off max 1500ms
+run 200ms
+expect eeprom-writes 3 6
+expect eeprom-writes-pumping 0
+current 600
+
+# Button
+press 100ms
+run 7s
+mark
+press 100ms
+run 300ms
+expect pump off
+expect eeprom-writes 3 6
+expect eeprom-writes-pumping 0
+
+# Tank full
+press 100ms
+run 7s
+mark
+level 300
+run until pump off max 1500ms
+run 200ms
+expect state standby
+expect eeprom-writes 3 6
+expect eeprom-writes-pumping 0
+
+# Calibration ended with the button
+press 5500ms
+run 1s
+expect state cal-pump
+mark
+press 100ms
+run 300ms
+expect pump off
+expect eeprom-writes 3 6
+expect eeprom-writes-pumping 0
+
+# Timeout
+level 920
+press 100ms
+run until pump on max 200ms
+run 598s
+mark
+run until pump off max 4s
+run 200ms
+expect eeprom-writes 3 9
+expect eeprom-writes-pumping 0

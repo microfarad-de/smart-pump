@@ -49,6 +49,7 @@ int         board_pin_mode (const char *pin);          // D0..D13, A0..A5: PIN_I
 int         board_pin_high (const char *pin);          // PORTx bit of the pin
 int         board_watchdog_ms (void);                  // nominal watchdog reset timeout, 0 if it is off
 uint64_t    board_sleep_cycles (void);                 // CPU cycles spent asleep since power-up
+long        board_eeprom_writes (int pumping);         // EEPROM bytes written since power-up; pumping: only those with the MOSFET on
 int         board_nvm_write (const char *name, uint16_t value);  // patch an Nvm field in EEPROM (0 ok)
 int         board_nvm_read (const char *name, uint16_t *value);  // read an Nvm field from EEPROM (0 ok)
 int         board_millis_rollover (uint32_t ms);       // let millis () roll over in ms milliseconds (0 ok)

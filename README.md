@@ -69,6 +69,40 @@ Raise the pump above water level to ensure it is running dry, then long-press th
 
 If the LED stays constantly lit and briefly turns off twice per second, then calibration procedure has been faulty and needs to be repeated.
 
+## Trace Log
+
+The controller keeps a log of the last 200 events in its EEPROM, which survives a power loss. Connect a serial terminal (115200 baud) and enter `t` to print it, or `t 20` for the latest 20 events only:
+
+```
+  0d 00:00:00  Power on
+  0d 00:02:14  PUMP button
+  0d 00:02:19  I=861
+  0d 00:04:41  STANDBY L=420
+  0d 00:31:02  PUMP top-up
+  0d 00:31:07  I=934
+  0d 00:31:40  OFF frost I=1004
+  0d 00:45:10  now
+```
+
+A word in capitals is the state that the controller has entered at this time.
+
+The time counts from the last power-up, the last line shows the current time. `I` is the pump current and `L` the tank level, both as ADC readings (`I_adc` and `L_adc` of the command `s`). A smaller `L` means a higher water level.
+
+| Message | Meaning |
+|---|---|
+| `Power on` | Start of the controller. Without an `OFF` message before it: power loss or reset while in operation |
+| `PUMP button` | Pump started with the button |
+| `PUMP top-up` | Pump started automatically in the standby state |
+| `I=` | Pump current 5 s after the start |
+| `STANDBY` | Pump stopped, the tank is full |
+| `OFF button` | Stopped with the button |
+| `OFF dry` | Dry run: current at or below the threshold (`I_thr_dry` of the command `r`) for 1 s |
+| `OFF frost` | Current of 1000 or more for 1 s: the pump is stalled, e.g. frozen |
+| `OFF timeout` | Maximum pump run time or calibration time of 10 minutes |
+| `CAL` | Calibration started |
+| `OFF cal done` | Calibration completed |
+| `ERROR cal invalid` | No valid calibration, calibration needed |
+
 ## Regression Tests
 
 `make test` builds the firmware and runs it on a simulated ATmega328P (simavr) against the scenarios in `test/sim/scenarios`. See [test/README.md](test/README.md) for the setup and the scenario commands.

@@ -1,0 +1,31 @@
+# A full trace log (200 entries) overwrites its oldest messages and neither touches the
+# calibration data nor the reserved values behind it. Every start and stop takes 2 entries.
+
+nvm iPump 600                           # calibrated: dry run threshold (600 + 200) / 2 = 400
+nvm iDry 200
+nvm reserved0 11
+nvm reserved1 22
+run 1s
+send t
+run 200ms
+expect serial Power on
+current 555
+press 100ms 2 500ms
+send t
+run 200ms
+expect serial OFF button I=555
+
+current 601
+press 100ms 210 200ms                   # 105 starts and stops within about 1 min
+send t
+run 1s
+expect no-serial Power on
+expect no-serial I=555
+expect serial OFF button I=601
+expect serial   0d 00:01:               # the time is still known
+expect no-serial -d
+expect serial now
+expect nvm iDry 200
+expect nvm iPump 600
+expect nvm reserved0 11
+expect nvm reserved1 22

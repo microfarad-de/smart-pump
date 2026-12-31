@@ -37,6 +37,7 @@ static int      verbose;     // -v: print every command with the simulated time
 static size_t   serialMark;  // serial output position at the last "send" or "mark": checks look from here
 static long     startsMark;  // pump starts at the last "mark"
 static uint64_t cycleMark, sleepMark;  // time and time asleep at the last "mark"
+static long     writesMark[2];  // EEPROM bytes written at the last "mark": all, with the pump on
 
 
 /* Position in the scenario file, for error messages, and the raw line for text arguments */
@@ -275,6 +276,15 @@ static int cmdExpect (const Ctx *c, int argc, char **argv) {
     return fail (c, "%ld pump starts since the last mark, expected %ld", n, lo);
   }
 
+  // EEPROM bytes written since the last "mark" (or power-up): all, or only those with the pump on
+  if (argc >= 3 && (!strcmp (what, "eeprom-writes") || !strcmp (what, "eeprom-writes-pumping"))) {
+    int pumping = !strcmp (what, "eeprom-writes-pumping");
+    if (parseRange (argc, argv, 2, &lo, &hi)) return fail (c, "usage: expect %s <min> [<max>]", what);
+    long n = board_eeprom_writes (pumping) - writesMark[pumping];
+    if (n >= lo && n <= hi) return 0;
+    return fail (c, "%ld EEPROM bytes written%s since the last mark, expected %ld..%ld", n, pumping ? " with the pump on" : "", lo, hi);
+  }
+
   if (argc == 3 && !strcmp (what, "state")) {
     long value, want = -1;
     for (size_t i = 0; i < sizeof states / sizeof states[0]; i++) {
@@ -355,7 +365,7 @@ static int cmdExpect (const Ctx *c, int argc, char **argv) {
     return fail (c, "asleep %.1f %% of the time since the last mark, expected at least %ld %%", share, lo);
   }
 
-  return fail (c, "usage: expect pump on|off | pump-starts <n> | state <name> | led on|off | led blink <on> <off> | "
+  return fail (c, "usage: expect pump on|off | pump-starts <n> | eeprom-writes[-pumping] <min> [<max>] | state <name> | led on|off | led blink <on> <off> | "
                   "level-pulse <min> <max> | serial <text> | no-serial <text> | status <key> <min> [<max>] | "
                   "config <key> <min> [<max>] | nvm <field> <min> [<max>] | pin <pin> <mode> | watchdog <ms> | sleep <min %%>");
 }
@@ -383,18 +393,23 @@ static int execute (const Ctx *c, int argc, char **argv) {
   if (!strcmp (cmd, "run"))    return cmdRun (c, argc, argv);
   if (!strcmp (cmd, "expect")) return cmdExpect (c, argc, argv);
 
-  // button down|up; press <duration>: down, simulate, up
+  // button down|up; press <duration> [<times> <pause>]: down, simulate, up, optionally repeated
   if (!strcmp (cmd, "button")) {
     if (argc != 2 || (strcmp (argv[1], "down") && strcmp (argv[1], "up"))) return fail (c, "usage: button down|up");
     board_button (!strcmp (argv[1], "down"));
     return 0;
   }
   if (!strcmp (cmd, "press")) {
-    long long ms = argc == 2 ? parseDuration (argv[1]) : -1;
-    if (ms < 0) return fail (c, "usage: press <duration>");
-    board_button (1);
-    if (runMs (ms)) return -1;
-    board_button (0);
+    long long ms = argc == 2 || argc == 4 ? parseDuration (argv[1]) : -1;
+    long long pause = argc == 4 ? parseDuration (argv[3]) : 0;
+    long times = 1;
+    if (ms < 0 || pause < 0 || (argc == 4 && parseInt (argv[2], &times))) return fail (c, "usage: press <duration> [<times> <pause>]");
+    while (times-- > 0) {
+      board_button (1);
+      if (runMs (ms)) return -1;
+      board_button (0);
+      if (runMs (pause)) return -1;
+    }
     return 0;
   }
 
@@ -427,6 +442,8 @@ static int execute (const Ctx *c, int argc, char **argv) {
     startsMark = board_pump_starts ();
     cycleMark  = board_cycle ();
     sleepMark  = board_sleep_cycles ();
+    writesMark[0] = board_eeprom_writes (0);
+    writesMark[1] = board_eeprom_writes (1);
     return 0;
   }
 

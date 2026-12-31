@@ -4,8 +4,8 @@ Controller for a caravan's 12 V water pump: stops when the pump runs dry or the 
 
 ## Layout
 
-- `smart-pump.ino` - all firmware logic: state machine (`loop ()`), level probe pulse (`levelPulse`), calibration data in EEPROM (`Nvm`, `nvmValidate`), CLI commands.
-- `src/` - git submodules (Adc, Button, Cli, Led, Nvm). Do not edit them here; they live in separate repos. Init with `git submodule update --init` (URLs use SSH).
+- `smart-pump.ino` - all firmware logic: state machine (`loop ()`), level probe pulse (`levelPulse`), calibration data in EEPROM (`Nvm`, `nvmValidate`), trace log (`TraceMsg_e`, `goOff`, `traceOff`), CLI commands.
+- `src/` - git submodules (Adc, Button, Cli, Led, Nvm, Trace). Do not edit them here; they live in separate repos. Init with `git submodule update --init` (URLs use SSH).
 - `arduino-mk/` - submodule, Arduino-Makefile used by `Makefile`. `tools/serial-console` - serial terminal.
 - `test/` - system tests: the firmware ELF on a simulated ATmega328P (simavr), see Tests. Not compiled into the firmware.
 - `diagram.json`, `wokwi.toml` - interactive Wokwi model; needs a build with `SIM` defined.
@@ -15,7 +15,7 @@ Controller for a caravan's 12 V water pump: stops when the pump runs dry or the 
 
 - `make` from the repo root (arduino-mk; `ARDUINO_DIR` is auto-detected from `/Applications/Arduino.app`). Output and the flash/RAM report go to `build-pro-16MHzatmega328/`.
 - Uploading needs `MONITOR_PORT` and the custom bootloader (github.com/microfarad-de/bootloader).
-- Keep `SIM` and `SAVE_LAST_VALUES` at the top of the `.ino` commented out in commits.
+- Keep `SIM` at the top of the `.ino` commented out in commits.
 
 ## Tests
 
@@ -33,6 +33,8 @@ Controller for a caravan's 12 V water pump: stops when the pump runs dry or the 
 - `iDry`/`iPump` are raw ADC counts against the 1.1 V reference, valid if `iDry` is more than 100 below `iPump`.
 - 16 bit unsigned arithmetic wraps on the AVR: check differences of ADC values.
 - `Nvm` is stored raw in EEPROM at address 0 without a CRC. Changing its layout invalidates the calibration; update `nvmField ()` in `test/sim/board.c` with it.
+- Trace log: EEPROM address 64 to 867 (`TRACE_EEPROM_ADDR`, 200 messages), 1 s time stamps. Messages are stored as numbers: add new ones at the end of `TraceMsg_e` and `traceMsgList` only.
+- Go to the off state with `goOff (reason)`, not by assigning `OFF_E`, so that the log shows the reason. Writing a message blocks for 14 to 24 ms: log a stop only after `mosfetOff ()` (`trace_timing.scn` checks this).
 - No pin is left uninitialized: unused pins are `INPUT_PULLUP` (set at the start of `setup ()`), the analog inputs A2/A3 have no pull-up; `pins.scn` checks every pin.
 - Use `F("...")` for strings, no `String`, no heap, avoid `float`.
 - Every function has a comment header (`/* ... */`) directly above its definition. Keep the column alignment of the function declarations block.

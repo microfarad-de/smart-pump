@@ -1,0 +1,98 @@
+# Trace log: time stamps, power on, pump start, pump current 5 s after the start, standby,
+# top-up; the log survives a power loss, where a "Power on" without an "OFF" before it shows
+# the restart. A pump run of less than 5 s has no current entry. "t <n>" prints only the
+# latest n messages.
+
+nvm iPump 600                           # calibrated: dry run threshold (600 + 200) / 2 = 400
+nvm iDry 200
+run 500ms
+send t
+run 200ms
+expect serial Trace log:
+expect serial   0d 00:00:00  Power on
+expect serial   0d 00:00:00  now
+expect no-serial PUMP
+expect no-serial OFF
+expect no-serial ERROR
+
+run 9800ms                              # 10.5 s after the power-up
+current 700
+press 100ms
+run 4800ms
+send t
+run 200ms
+expect serial   0d 00:00:10  PUMP button
+expect no-serial I=
+run 700ms
+send t
+run 200ms
+expect serial   0d 00:00:15  I=700
+current 650                             # logged once per run only
+run 10s
+send t
+run 200ms
+expect no-serial I=650
+
+level 300
+run 2s
+expect state standby
+run 1min
+level 920
+run until pump on max 1500ms
+run 5500ms
+level 300
+run 6s
+expect state standby
+send t
+run 200ms
+expect serial STANDBY L=300
+expect serial PUMP top-up
+expect serial I=650
+expect no-serial OFF
+
+# Only the latest messages, each with its time
+send t 2
+run 200ms
+expect serial Trace log:
+expect serial   0d 00:01:34  I=650
+expect serial   0d 00:01:40  STANDBY L=300
+expect serial now
+expect no-serial PUMP top-up
+expect no-serial Power on
+send t 0
+run 200ms
+expect serial now
+expect no-serial STANDBY
+send t 1000
+run 200ms
+expect serial Power on
+expect serial STANDBY L=300
+
+# Short run
+press 100ms
+run 500ms
+level 920
+current 640
+press 100ms
+run 3s
+press 100ms
+run 500ms
+send t
+run 200ms
+expect serial OFF button I=640
+expect no-serial "  I=640"               # quotes keep the leading spaces: no entry of its own
+
+# Restart while pumping, the stored messages are kept
+press 100ms
+run 2s
+expect pump on
+reboot
+run 500ms
+send t
+run 200ms
+expect serial   0d 00:00:10  PUMP button
+expect serial   0d 00:00:15  I=700
+expect serial   0d 00:00:00  Power on
+expect serial   0d 00:00:00  now
+expect config I_dry 200
+expect config I_pump 600
