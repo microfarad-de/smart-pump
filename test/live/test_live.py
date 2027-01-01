@@ -86,7 +86,7 @@ class Simulator:
         i = 0
         while i < len(text):
             if text[i] == "\033":
-                match = re.match(r"\033\[[?0-9;]*[@-~]", text[i:])
+                match = re.match(r"\033\[[<-?0-9;]*[@-~]", text[i:])
                 if not match:
                     self.pending = text[i:]
                     return
@@ -274,6 +274,70 @@ def test_restart(sim):
     check(sim, "terminal restored after SIGTERM", sim.raw.endswith("\033[?1049l"))
 
 
+def test_key_release(sim):
+    """Terminal that reports the release of a key: ^S holds Button as long as the key is held"""
+
+    def key(letter, event=1, modifiers=5):
+        sim.type(f"\033[{ord(letter)};{modifiers}:{event}u")
+
+    expect(sim, "calibrated", STATUS, "State: OFF", seconds=30)
+    check(sim, "asks for the release reports", "\033[>3u\033[?u" in sim.raw)
+    sim.type("\033[?3u")
+    expect(sim, "release reports in use", DIVIDER - 1, "mouse button or ^S")
+    key("s")
+    key("s", 3)
+    expect(sim, "very short ^S starts the pump", STATUS, "State: PUMP")
+    sim.run(DEBOUNCE)
+    key("s")
+    key("s", 3, 1)
+    expect(sim, "^S stops the pump, Ctrl released first", STATUS, "State: OFF")
+    sim.run(DEBOUNCE)
+    key("s")
+    expect(sim, "^S held", TITLE, "Button held")
+    for _ in range(53):
+        key("s", 2)
+        sim.run(0.1)
+    check(sim, "key repeat does not release", "Button held" in sim.line(TITLE))
+    key("s", 3)
+    check(sim, "^S released", sim.wait(lambda: "held" not in sim.line(TITLE)))
+    expect(sim, "long press starts the calibration", STATUS, "State: CAL pump")
+    sim.type("\033[?0u")
+    expect(sim, "release reports off", DIVIDER - 1, "mouse button, or ^L")
+    sim.type("\033[?3u")
+
+    # The other Ctrl keys and the input line
+    for letter, label in (("d", "Dry run"), ("f", "Frost"), ("t", "Tank full")):
+        key(letter)
+        key(letter, 3)
+        expect(sim, f"^{letter.upper()} as a key report", BUTTONS, label + " ●")
+    key("x")
+    key("x", 3)
+    expect(sim, "^X as a key report", BUTTONS, "Speed x10 ")
+    key("l")
+    key("l", 2)
+    key("l", 3)
+    sim.run(0.2)
+    expect(sim, "^L holds Button", TITLE, "Button held")
+    key("l")
+    check(sim, "^L releases Button", sim.wait(lambda: "held" not in sim.line(TITLE)))
+    sim.type("s\r")
+    expect(sim, "serial command", None, "Real-time readings:")
+    sim.type("\033[1;1:1A\033[1;1:3A")
+    expect(sim, "up key with release", sim.rows, "> s")
+    key("u")
+    check(sim, "^U clears the input line", sim.wait(lambda: sim.line(sim.rows).strip() == ">"))
+    key("r")
+    key("r", 3)
+    expect(sim, "^R as a key report", None, "[reset]")
+    sim.resize(24, 80)
+    sim.run(0.5)
+    width = max(len(sim.line(r).rstrip()) for r in range(1, 25))
+    check(sim, f"fits into 80 columns ({width})", width <= 80)
+    key("c")
+    check(sim, "^C as a key report quits", sim.exit_status() == 0)
+    check(sim, "release reports turned off", "\033[<u" in sim.raw)
+
+
 def main():
     if len(sys.argv) != 3:
         sys.exit("usage: test_live.py <pump-live> <firmware.elf>")
@@ -282,6 +346,7 @@ def main():
         eeprom = os.path.join(folder, "eeprom.bin")
         test_operation(Simulator(binary, elf, eeprom), eeprom)
         test_restart(Simulator(binary, elf, eeprom))
+        test_key_release(Simulator(binary, elf, eeprom))
     print("all checks passed" if not failures else f"{failures} checks failed")
     sys.exit(1 if failures else 0)
 

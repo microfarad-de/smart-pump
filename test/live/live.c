@@ -19,6 +19,7 @@
  * (at your option) any later version.
  */
 
+#include <ctype.h>
 #include <errno.h>
 #include <poll.h>
 #include <signal.h>
@@ -81,7 +82,7 @@ enum { G_STATE = 0, G_I = 2, G_L = 8 };
 static int varG;                        // RAM address, -1 unknown
 
 /* SW1 in the schematic: push button of the controller, "Button" on the screen */
-static int      swMouse, swHold;        // held with the mouse, held with the keyboard
+static int      swMouse, swKey, swHold; // held with the mouse, with ^S, with ^L until it is pressed again
 static uint64_t swClickEnd;             // end of a press from the keyboard in simulated ms, 0: none
 static int      swDown;                 // level given to the board
 static uint64_t swDownMs;               // simulated time of the last press
@@ -100,6 +101,16 @@ static char     input[INPUT_SIZE + 1];
 static size_t   inputLen;
 static char     history[HISTORY][INPUT_SIZE + 1];
 static int      historyCount, historyPos;
+
+/*
+ * Keyboard protocol of some terminals that also reports the release of a key, see
+ * https://sw.kovidgoyal.net/kitty/keyboard-protocol; other terminals ignore it
+ */
+#define KEYBOARD_EVENTS 2                  // flag: report the release; 1: unique codes for the keys
+#define KEYBOARD_ON     "\033[>3u\033[?u"  // set both flags, then ask for them
+#define KEYBOARD_OFF    "\033[<u"
+enum { KEY_PRESS = 1, KEY_REPEAT, KEY_RELEASE };
+static int      keyRelease;             // the terminal reports the release
 
 /* Terminal */
 static struct termios savedTerm;
@@ -132,7 +143,7 @@ static void termEnd (void) {
   if (!termActive) return;
   termActive = 0;
   // mouse off, line wrapping on, cursor on, normal screen
-  termPuts ("\033[?1006l\033[?1000l\033[?7h\033[?25h" RESET "\033[?1049l");
+  termPuts (KEYBOARD_OFF "\033[?1006l\033[?1000l\033[?7h\033[?25h" RESET "\033[?1049l");
   tcsetattr (STDIN_FILENO, TCSAFLUSH, &savedTerm);
 }
 
@@ -158,7 +169,7 @@ static int termBegin (void) {
   signal (SIGHUP, onSignal);
   termActive = 1;
   tcsetattr (STDIN_FILENO, TCSAFLUSH, &t);
-  termPuts ("\033[?1049h\033[2J\033[?7l\033[?25l\033[?1000h\033[?1006h");
+  termPuts ("\033[?1049h\033[2J\033[?7l\033[?25l\033[?1000h\033[?1006h" KEYBOARD_ON);
   return 0;
 }
 
@@ -245,7 +256,7 @@ static void eepromSave (void) {
 
 /* Give the state of SW1 to the board */
 static void swUpdate (void) {
-  int down = swMouse || swHold || swClickEnd;
+  int down = swMouse || swKey || swHold || swClickEnd;
   if (down == swDown) return;
   swDown = down;
   if (down) swDownMs = board_ms ();
@@ -266,14 +277,19 @@ static void swToggleHold (void) {
   swUpdate ();
 }
 
+/* SW1 goes down or up, held is swMouse or swKey */
+static void swEvent (int *held, int down) {
+  // A very short click is extended, the firmware would ignore it (debouncing)
+  if (!down && *held && board_ms () < swDownMs + CLICK_MS) swClickEnd = swDownMs + CLICK_MS;
+  *held  = down;
+  swHold = 0;
+  swUpdate ();
+}
+
 /* A button of the panel goes down or up */
 static void buttonEvent (int b, int down) {
   if (b == BTN_SW1) {
-    // A very short click is extended, the firmware would ignore it (debouncing)
-    if (!down && swMouse && board_ms () < swDownMs + CLICK_MS) swClickEnd = swDownMs + CLICK_MS;
-    swMouse = down;
-    swHold  = 0;
-    swUpdate ();
+    swEvent (&swMouse, down);
     return;
   }
   if (!down) return;
@@ -363,18 +379,43 @@ static void charKey (unsigned char c) {
   input[inputLen] = 0;
 }
 
-/* Key or mouse report that is a control sequence, without the leading ESC */
+/* Key with a unique code (KEYBOARD_ON): all Ctrl keys, other keys depending on the terminal */
+static void codeKey (int code, int shift, int ctrl, int event) {
+  if (code == 's' && event == KEY_RELEASE) {  // Ctrl may have been released before
+    if (swKey) swEvent (&swKey, 0);
+  }
+  else if (event == KEY_RELEASE || code > 127) return;
+  else if (ctrl) {
+    if (event != KEY_PRESS) return;
+    if (code == 's' && keyRelease) swEvent (&swKey, 1);
+    else                           charKey ((unsigned char)(code & 0x1f));
+  }
+  else charKey ((unsigned char)(shift ? toupper (code) : code));
+}
+
+/*
+ * Key or mouse report that is a control sequence, without the leading ESC.
+ * Keys: ESC [ code ; modifiers + 1 : event final character, missing numbers are 1
+ */
 static void sequenceKey (const char *s) {
-  int code, col, row;
+  int  code = 1, col, row, modifiers = 1, event = KEY_PRESS;
   char end;
   if (sscanf (s, "[<%d;%d;%d%c", &code, &col, &row, &end) == 4) {
     mouseEvent (code, col, row, end == 'M');
     return;
   }
-  if (!strcmp (s, "[A") || !strcmp (s, "OA"))  historyMove (-1);
-  if (!strcmp (s, "[B") || !strcmp (s, "OB"))  historyMove (1);
-  if (!strcmp (s, "[5~"))                      scrollBack += 10;
-  if (!strcmp (s, "[6~"))                      scrollBack -= 10;
+  if (sscanf (s, "[?%d%c", &code, &end) == 2) {  // reply to the query in termBegin ()
+    if (end == 'u') keyRelease = (code & KEYBOARD_EVENTS) != 0;
+    return;
+  }
+  sscanf (s, "[%d;%d:%d", &code, &modifiers, &event);
+  end = s[strlen (s) - 1];
+  if (end == 'u') codeKey (code, (modifiers - 1) & 1, (modifiers - 1) & 4, event);
+  if (event == KEY_RELEASE) return;
+  if (end == 'A') historyMove (-1);
+  if (end == 'B') historyMove (1);
+  if (end == '~' && code == 5) scrollBack += 10;
+  if (end == '~' && code == 6) scrollBack -= 10;
 }
 
 /*
@@ -546,7 +587,9 @@ static void draw (void) {
   drawTitle ();
   drawStatus ();
   drawButtons ();
-  drawRow (PANEL_ROWS - 1,HINT " Hold Button: mouse button, or ^L to press and ^L to release     Quit: ^C");
+  drawRow (PANEL_ROWS - 1, keyRelease ?
+           HINT " Hold Button: mouse button or ^S, or ^L to press and ^L to release     Quit: ^C" :
+           HINT " Hold Button: mouse button, or ^L to press and ^L to release     Quit: ^C");
   const char *title = scrollBack ? "Serial monitor (scrolled, PgDn) " : "Serial monitor ";
   int fill = screenCols - 2 - (int)strlen (title);
   snprintf (row, sizeof row, " " BOLD "%s" RESET, title);
@@ -611,7 +654,7 @@ int main (int argc, char **argv) {
     last = now;
     if (ms > MAX_LAG_MS) ms = MAX_LAG_MS;  // e.g. after the computer was asleep
     // Real time while the user holds SW1: otherwise a click would be a long press
-    stopped = simulate (ms * (uint64_t)(swMouse || swHold ? 1 : speeds[speed])) != 0;
+    stopped = simulate (ms * (uint64_t)(swMouse || swKey || swHold ? 1 : speeds[speed])) != 0;
     logUpdate ();
     if (board_unexpected_resets () != resets) {
       resets = board_unexpected_resets ();

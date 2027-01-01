@@ -7,7 +7,7 @@ System tests that run the firmware on a simulated ATmega328P (simavr), driven by
 | `make test` (repo root) | builds the firmware, then runs all scenarios in `sim/scenarios/` | ~10 s |
 | `make -C test system` | the scenarios against the ELF already built in `build-pro-16MHzatmega328/` | ~9 s |
 | `make -C test issues` | the open-issue scenarios in `sim/scenarios/issues/`, which fail until their issue is fixed | < 1 s |
-| `make -C test live-test` | the user interface of the [interactive simulator](#interactive-simulator) | ~25 s |
+| `make -C test live-test` | the user interface of the [interactive simulator](#interactive-simulator) | ~35 s |
 
 The simulation runs about 200 times faster than real time, and the scenarios run in parallel. The first run also builds simavr.
 
@@ -60,7 +60,7 @@ FAIL  calibration_timeout.scn (simulated 1516 s in 8.7 s)
 
 | Button | Keys | Function |
 |---|---|---|
-| Button | Ctrl-S | push button of the controller (SW1 in the schematic), short press |
+| Button | Ctrl-S | push button of the controller (SW1 in the schematic). In terminals that report the release of a key (kitty keyboard protocol, e.g. iTerm2) Button is held as long as the key, otherwise it is a short press |
 | | Ctrl-L | holds Button until the key is pressed again; the panel shows the time |
 | Dry run, Frost, Tank full | Ctrl-D, Ctrl-F, Ctrl-T | turn the condition on or off: the pump runs dry (0.6 A), the pump is stalled, the tank is full. They can also be set before the pump is started. Dry run and Frost turn each other off |
 | Reset | Ctrl-R | restarts the controller, the EEPROM is kept |
@@ -75,7 +75,7 @@ Files: `live/live.c` (user interface), `live/pump.c` (model of the pump, the shu
 
 The level voltage is calculated from the circuit in the [schematic](../doc/schematic.png): the probe pulse (D8) through the voltage divider R1/R2, and C3 in series with the resistance of the probe. With a dry probe `L_adc_h` is about 950 and `L_adc_l` about 35. With the probe in water, C3 cannot follow the pulse, so both are close to the middle (about 540 and 440) and their difference `L_adc` is small. The resistance of the probe in water (`PROBE_FULL`, 10 kohm) is an assumption, the one of the dry probe is chosen for the 920 counts measured on the real board.
 
-`make -C test live-test` tests the user interface (~25 s, not part of `make test`): `live/test_live.py` operates the simulator in a pseudo terminal with the mouse and the keyboard and checks the screen. It needs Python 3.9 or later, no packages. Run it after changing `live/` or `sim/board.c`.
+`make -C test live-test` tests the user interface (~35 s, not part of `make test`): `live/test_live.py` operates the simulator in a pseudo terminal with the mouse and the keyboard and checks the screen. It needs Python 3.9 or later, no packages. Run it after changing `live/` or `sim/board.c`.
 
 ## Scenarios
 
