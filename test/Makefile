@@ -42,7 +42,7 @@ SIM_RUN       = ./$(SIM_BIN) $(if $(VERBOSE),-v) $(if $(JOBS),-j $(JOBS)) $(FIRM
 
 LIVE_SRCS    := live/live.c live/pump.c sim/board.c
 LIVE_BIN     := $(BUILD)/pump-live
-EEPROM       ?= $(BUILD)/eeprom.bin
+EEPROM       ?= live/eeprom.bin
 
 .PHONY: all system issues live live-test clean
 

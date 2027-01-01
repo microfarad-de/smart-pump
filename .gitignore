@@ -7,5 +7,6 @@ private
 *-full*
 smart-pump*
 test/build
+test/live/eeprom.bin
 wokwi/wokwi-api.h
 .claude

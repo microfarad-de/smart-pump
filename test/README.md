@@ -69,7 +69,7 @@ FAIL  calibration_timeout.scn (simulated 1516 s in 8.7 s)
 
 - All buttons also work with the mouse, Button is pressed as long as the mouse button is held.
 - Everything else that is typed goes to the serial port with Enter (`h` lists the commands). Up and down recall earlier commands, page up and down or the mouse wheel scroll the serial monitor.
-- The EEPROM is saved in `test/build/eeprom.bin`, so the calibration and the trace log survive a restart. Delete the file to start with a blank EEPROM, or use another one with `make sim EEPROM=<file>` (path relative to `test/`). The first start needs a calibration: hold Button for 5 s, hold it for 1 s, turn on Dry run, hold Button for 1 s, turn off Dry run.
+- The EEPROM is saved in `test/live/eeprom.bin`, so the calibration and the trace log survive a restart and `make clean`. Delete the file to start with a blank EEPROM, or use another one with `make sim EEPROM=<file>` (path relative to `test/`). The first start needs a calibration: hold Button for 5 s, hold it for 1 s, turn on Dry run, hold Button for 1 s, turn off Dry run.
 
 Files: `live/live.c` (user interface), `live/pump.c` (model of the pump, the shunt and the level probe) and `sim/board.c` (shared with the tests).
 
