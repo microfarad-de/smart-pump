@@ -261,13 +261,13 @@ void setup () {
   printVersion (0);
   Serial.println ("");
   Serial.println (F("'h' for help"));
-  Cli.newCmd     ("s"   , "Show real time readings"                  , cmdShow);
-  Cli.newCmd     ("."   , ""                                         , cmdShow);
-  Cli.newCmd     ("r"   , "Show the calibration data"                , cmdRom);
-  Cli.newCmd     ("n"   , "Set NVM value (arg: <idx> <value>)"       , cmdSetNvm);
-  Cli.newCmd     ("f"   , "Set frost threshold (arg: <950..1020>)"   , cmdSetFrost);
-  Cli.newCmd     ("t"   , "Print the trace log (arg: [<latest n>])"  , cmdTrace);
-  Cli.newCmd     ("tl"  , "Print or set trace level (arg: [0..1])"   , cmdTraceLvl);
+  Cli.newCmd     ("s"   , F("Show real time readings")                  , cmdShow);
+  Cli.newCmd     ("."   , ""                                            , cmdShow);
+  Cli.newCmd     ("r"   , F("Show the calibration data")                , cmdRom);
+  Cli.newCmd     ("n"   , F("Set NVM value (arg: <idx> <value>)")       , cmdSetNvm);
+  Cli.newCmd     ("f"   , F("Set frost threshold (arg: <950..1020>)")   , cmdSetFrost);
+  Cli.newCmd     ("t"   , F("Print the trace log (arg: [<latest n>])")  , cmdTrace);
+  Cli.newCmd     ("tl"  , F("Print or set trace level (arg: [0..1])")   , cmdTraceLvl);
 
   AdcPin_t adcPins[NUM_APINS] = {I_APIN, LEVEL_APIN};
   Adc.initialize (ADC_PRESCALER_128, ADC_INTERNAL, ADC_AVG_SAMPLES, NUM_APINS, adcPins);
@@ -595,13 +595,13 @@ void mosfetOn (void) {
  * CLI command for displaying the ADC reading
  */
 int cmdShow (int argc, char **argv) {
-  Cli.xprintf ("Realtime data:\r\n");
-  Cli.xprintf ("  State   = %u\r\n", G.state);
-  Cli.xprintf ("  MOSFET  = %u\r\n", G.mosfet);
-  Cli.xprintf ("  I_adc   = %u\r\n", G.iAdcVal);
-  Cli.xprintf ("  L_adc_h = %u\r\n", G.levelAdcValH);
-  Cli.xprintf ("  L_adc_l = %u\r\n", G.levelAdcValL);
-  Cli.xprintf ("  L_adc   = %u\r\n", G.levelAdcVal);
+  Cli.xprintf (F("Realtime data:\r\n"));
+  Cli.xprintf (F("  State   = %u\r\n"), G.state);
+  Cli.xprintf (F("  MOSFET  = %u\r\n"), G.mosfet);
+  Cli.xprintf (F("  I_adc   = %u\r\n"), G.iAdcVal);
+  Cli.xprintf (F("  L_adc_h = %u\r\n"), G.levelAdcValH);
+  Cli.xprintf (F("  L_adc_l = %u\r\n"), G.levelAdcValL);
+  Cli.xprintf (F("  L_adc   = %u\r\n"), G.levelAdcVal);
   Serial.println ("");
   return 0;
 }
@@ -611,11 +611,11 @@ int cmdShow (int argc, char **argv) {
  * CLI command for displaying the calibration data
  */
 int cmdRom (int argc, char **argv) {
-  Cli.xprintf ("Calibration data:\r\n");
-  Cli.xprintf ("  I_dry     = %u\r\n", Nvm.iDry);
-  Cli.xprintf ("  I_pump    = %u\r\n", Nvm.iPump);
-  Cli.xprintf ("  I_thr_dry = %u\r\n", G.iThrDry);
-  Cli.xprintf ("  I_frost   = %u\r\n", Nvm.iFrost);
+  Cli.xprintf (F("Calibration data:\r\n"));
+  Cli.xprintf (F("  I_dry     = %u\r\n"), Nvm.iDry);
+  Cli.xprintf (F("  I_pump    = %u\r\n"), Nvm.iPump);
+  Cli.xprintf (F("  I_thr_dry = %u\r\n"), G.iThrDry);
+  Cli.xprintf (F("  I_frost   = %u\r\n"), Nvm.iFrost);
   printVersion (2);
   Serial.println ("");
   return 0;
@@ -638,7 +638,7 @@ int cmdSetNvm (int argc, char **argv) {
   }
   if (idx >= sizeof (Nvm) / sizeof (Nvm.iDry)) return 1;
   ptr[idx] = val;
-  Cli.xprintf ("Nvm[%u] = %u\r\n", idx, ptr[idx]);
+  Cli.xprintf (F("Nvm[%u] = %u\r\n"), idx, ptr[idx]);
   Serial.println ("");
   nvmWrite ();
   return 0;
@@ -654,7 +654,7 @@ int cmdSetFrost (int argc, char **argv) {
   if (Nvm.iFrost < ADC_I_FROST_MIN || Nvm.iFrost > ADC_I_FROST_MAX) Nvm.iFrost = ADC_I_FROST_DEFAULT;
   // Not nvmWrite (): validating the calibration data here could end a running calibration
   eepromWrite (0x0, (uint8_t*)&Nvm, sizeof (Nvm));
-  Cli.xprintf ("I_frost = %u\r\n", Nvm.iFrost);
+  Cli.xprintf (F("I_frost = %u\r\n"), Nvm.iFrost);
   Serial.println ("");
   return 0;
 }
@@ -681,7 +681,7 @@ int cmdTraceLvl (int argc, char **argv) {
     // Not nvmWrite (): validating the calibration data here could end a running calibration
     eepromWrite (0x0, (uint8_t*)&Nvm, sizeof (Nvm));
   }
-  Cli.xprintf ("Trace level = %u\r\n", Nvm.traceLevel);
+  Cli.xprintf (F("Trace level = %u\r\n"), Nvm.traceLevel);
   Serial.println ("");
   return 0;
 }
