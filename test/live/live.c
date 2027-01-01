@@ -269,6 +269,8 @@ static void swToggleHold (void) {
 /* A button of the panel goes down or up */
 static void buttonEvent (int b, int down) {
   if (b == BTN_SW1) {
+    // A very short click is extended, the firmware would ignore it (debouncing)
+    if (!down && swMouse && board_ms () < swDownMs + CLICK_MS) swClickEnd = swDownMs + CLICK_MS;
     swMouse = down;
     swHold  = 0;
     swUpdate ();
@@ -608,7 +610,8 @@ int main (int argc, char **argv) {
     uint64_t ms = now - last;
     last = now;
     if (ms > MAX_LAG_MS) ms = MAX_LAG_MS;  // e.g. after the computer was asleep
-    stopped = simulate (ms * (uint64_t)speeds[speed]) != 0;
+    // Real time while the user holds SW1: otherwise a click would be a long press
+    stopped = simulate (ms * (uint64_t)(swMouse || swHold ? 1 : speeds[speed])) != 0;
     logUpdate ();
     if (board_unexpected_resets () != resets) {
       resets = board_unexpected_resets ();

@@ -233,6 +233,11 @@ def test_operation(sim, eeprom):
     expect(sim, "pump timeout after 10 min", STATUS, "State: OFF", seconds=20)
     sim.type("t 1\r")
     expect(sim, "timeout in the trace log", None, "OFF timeout")
+    sim.click("SW1")
+    expect(sim, "a click is no long press at 100 times", STATUS, "State: PUMP", seconds=2)
+    sim.mouse("SW1", True)
+    sim.mouse("SW1", False)
+    expect(sim, "very short click", STATUS, "State: OFF", seconds=2)
     sim.type(ctrl("X"))
     expect(sim, "real time again", BUTTONS, "Speed x1 ")
 

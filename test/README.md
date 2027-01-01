@@ -64,7 +64,7 @@ FAIL  calibration_timeout.scn (simulated 1516 s in 8.7 s)
 | | Ctrl-L | holds SW1 until the key is pressed again; the panel shows the time |
 | Dry run, Frost, Tank full | Ctrl-D, Ctrl-F, Ctrl-T | turn the condition on or off: the pump runs dry (0.6 A), the pump is stalled, the tank is full. They can also be set before the pump is started. Dry run and Frost turn each other off |
 | Reset | Ctrl-R | restarts the controller, the EEPROM is kept |
-| Speed | Ctrl-X | real time, 10 or 100 times faster |
+| Speed | Ctrl-X | real time, 10 or 100 times faster; always real time while SW1 is held, so that a click does not become a long press |
 | | Ctrl-C | quit |
 
 - All buttons also work with the mouse, SW1 is pressed as long as the mouse button is held.
