@@ -7,6 +7,7 @@ System tests that run the firmware on a simulated ATmega328P (simavr), driven by
 | `make test` (repo root) | builds the firmware, then runs all scenarios in `sim/scenarios/` | ~10 s |
 | `make -C test system` | the scenarios against the ELF already built in `build-pro-16MHzatmega328/` | ~9 s |
 | `make -C test issues` | the open-issue scenarios in `sim/scenarios/issues/`, which fail until their issue is fixed | < 1 s |
+| `make -C test live-test` | the user interface of the [interactive simulator](#interactive-simulator) | ~25 s |
 
 The simulation runs about 200 times faster than real time, and the scenarios run in parallel. The first run also builds simavr.
 
@@ -46,6 +47,33 @@ A failure prints the file, line, simulated time (h:mm:ss.mmm) and what was expec
     calibration_timeout.scn:30: [t=0:25:16.158] state is 3 (off), expected error
 FAIL  calibration_timeout.scn (simulated 1516 s in 8.7 s)
 ```
+
+## Interactive simulator
+
+`make sim` in the repo root builds the firmware and runs it in the terminal, in step with real time and with the same setup as the tests. The panel at the top shows the LEDs, the state and the readings of the firmware and has the buttons, the serial monitor is below:
+
+```
+ LED: ●    Pump: ● on     State: PUMP        I_adc: 860     L_adc: 919
+
+ [ SW1 ] [ Dry run ○ ] [ Frost ○ ] [ Tank full ○ ] [ Reset ] [ Speed x1 ]
+```
+
+| Button | Keys | Function |
+|---|---|---|
+| SW1 | Ctrl-S | push button of the controller, short press |
+| | Ctrl-L | holds SW1 until the key is pressed again; the panel shows the time |
+| Dry run, Frost, Tank full | Ctrl-D, Ctrl-F, Ctrl-T | turn the condition on or off, as in the [Wokwi model](../wokwi/README.md); Dry run and Frost turn each other off |
+| Reset | Ctrl-R | restarts the controller, the EEPROM is kept |
+| Speed | Ctrl-X | real time, 10 or 100 times faster |
+| | Ctrl-C | quit |
+
+- All buttons also work with the mouse, SW1 is pressed as long as the mouse button is held.
+- Everything else that is typed goes to the serial port with Enter (`h` lists the commands). Up and down recall earlier commands, page up and down or the mouse wheel scroll the serial monitor.
+- The EEPROM is saved in `test/build/eeprom.bin`, so the calibration and the trace log survive a restart. Delete the file to start with a blank EEPROM, or use another one with `make sim EEPROM=<file>` (path relative to `test/`). The first start needs a calibration: hold SW1 for 5 s, hold it for 1 s, turn on Dry run, hold SW1 for 1 s, turn off Dry run.
+
+Files: `live/live.c` (user interface), `live/chip.c` (runs the Wokwi chip `wokwi/pump.chip.c`, which simulates the pump, the shunt and the level probe) and `sim/board.c` (shared with the tests).
+
+`make -C test live-test` tests the user interface (~25 s, not part of `make test`): `live/test_live.py` operates the simulator in a pseudo terminal with the mouse and the keyboard and checks the screen. It needs Python 3.9 or later, no packages. Run it after changing `live/` or `wokwi/pump.chip.c`.
 
 ## Scenarios
 
@@ -173,5 +201,5 @@ A fix of firmware behaviour gets a scenario (or a changed one) that fails withou
 
 ### Known simulation limits
 
-- The `Nvm` field order and the `G.state` numbers are hard-coded in `sim/board.c` (`nvmField ()`) and `sim/scenario.c` (`states`); update them with the firmware.
+- The `Nvm` field order and the `G.state` numbers are hard-coded in `sim/board.c` (`nvmField ()`) and `sim/scenario.c` (`states`), the offsets of the first fields of `G` and the state names in `live/live.c`; update them with the firmware.
 - Not covered: the analog side (probe network, shunt filter, supply), the bootloader and upload, an actual watchdog reset (only its configuration is checked).

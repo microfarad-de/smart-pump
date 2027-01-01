@@ -60,11 +60,13 @@ static uint64_t sleepCycles;      // cycles spent asleep
 static long     eepromWrites, eepromWritesPumping;  // bytes written since power-up, and those with the MOSFET on
 static int      eepromBusy;       // a byte was being programmed after the previous instruction
 static uint16_t millisAddr;      // RAM address of the Arduino core's millis () counter, 0 if unknown
+static elf_firmware_t fw;         // firmware with its symbols
 
 /* Inputs, re-applied after every reset (avr_reset clears the simulated peripherals) */
 static int      buttonPressed;
 static int      currentOn, currentOff;  // ADC counts on A2 with the MOSFET on / off
 static int      levelHigh, levelLow;    // ADC counts on A3 with the probe pulse high / low
+static void   (*analogHook) (void);     // sets the analog inputs instead of the values above, NULL: not used
 
 /* Outputs, see enum OUT_... (the value is the port B bit) */
 typedef struct {
@@ -155,6 +157,7 @@ static void applyAdc (int channel, int counts) {
 
 /* Analog inputs as they result from the current state of the outputs */
 static void applyAnalog (void) {
+  if (analogHook) { analogHook (); return; }
   applyAdc (ADC_CURRENT, outputs[OUT_PUMP].level ? currentOn : currentOff);
   applyAdc (ADC_LEVEL, outputs[OUT_LEVEL_PULSE].level ? levelHigh : levelLow);
 }
@@ -234,7 +237,6 @@ static void applyInputs (void) {
  * Returns 0 on success, -1 if the ELF cannot be read or simavr lacks the core.
  */
 int board_init (const char *elfPath) {
-  static elf_firmware_t fw;
   memset (&fw, 0, sizeof fw);
   if (elf_read_firmware (elfPath, &fw)) {
     fprintf (stderr, "cannot read firmware %s\n", elfPath);
@@ -432,6 +434,39 @@ static uint8_t *eepromLive (void) {
   avr_eeprom_desc_t d = { .ee = NULL, .offset = 0, .size = EEPROM_SIZE };
   if (avr_ioctl (avr, AVR_IOCTL_EEPROM_GET, &d) != 0) return NULL;
   return d.ee;
+}
+
+
+uint8_t *board_eeprom (void) {
+  return eepromLive ();
+}
+
+
+/* Let hook set the analog inputs with board_analog (), e.g. from a model of the circuit */
+void board_analog_hook (void (*hook) (void)) {
+  analogHook = hook;
+  applyAnalog ();
+}
+
+
+/* Voltage at an analog input */
+void board_analog (int channel, float volts) {
+  avr_raise_irq (avr_io_getirq (avr, AVR_IOCTL_ADC_GETIRQ, ADC_IRQ_ADC0 + channel), (uint32_t)(volts * 1000 + 0.5f));
+}
+
+
+/* RAM address of a global variable of the firmware, -1 if the ELF has no such symbol */
+int board_symbol (const char *name) {
+  for (uint32_t i = 0; i < fw.symbolcount; i++) {
+    if (!strcmp (fw.symbol[i]->symbol, name)) return (uint16_t)fw.symbol[i]->addr;
+  }
+  return -1;
+}
+
+
+/* 16 bit value in the RAM of the firmware */
+uint16_t board_ram16 (int address) {
+  return (uint16_t)(avr->data[address] | (avr->data[address + 1] << 8));
 }
 
 

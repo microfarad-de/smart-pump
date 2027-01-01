@@ -111,6 +111,10 @@ The time counts from the last power-up, the last line shows the current time. `I
 | `OFF cal done` | Calibration completed |
 | `ERROR cal invalid` | No valid calibration, calibration needed |
 
+## Simulator
+
+`make sim` runs the firmware on a simulated ATmega328P (simavr) in the terminal, with LEDs, buttons and the serial monitor. See [test/README.md](test/README.md#interactive-simulator) for the operation and the setup. A graphical model for the Wokwi simulator is in [wokwi](wokwi/README.md).
+
 ## Regression Tests
 
 `make test` builds the firmware and runs it on a simulated ATmega328P (simavr) against the scenarios in `test/sim/scenarios`. See [test/README.md](test/README.md) for the setup and the scenario commands.

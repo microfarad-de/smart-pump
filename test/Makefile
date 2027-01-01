@@ -7,7 +7,9 @@
 #   make -C test system   system tests: firmware ELF on simulated ATmega328P (simavr)
 #   make -C test issues   open issues (sim/scenarios/issues): each scenario describes the
 #                         expected behaviour and fails until its issue is fixed
-# Repo root equivalent: make test (builds the firmware first).
+#   make -C test live     interactive simulator in the terminal (live/), EEPROM=<file>: EEPROM content
+#   make -C test live-test  test of its user interface (live/test_live.py)
+# Repo root equivalents: make test, make sim (build the firmware first).
 #   make -C test clean    remove test build output
 #
 # Options:
@@ -38,7 +40,11 @@ SCENARIOS    ?= $(sort $(wildcard sim/scenarios/*.scn))
 ISSUE_SCENARIOS ?= $(sort $(wildcard sim/scenarios/issues/*.scn))
 SIM_RUN       = ./$(SIM_BIN) $(if $(VERBOSE),-v) $(if $(JOBS),-j $(JOBS)) $(FIRMWARE_ELF)
 
-.PHONY: all system issues clean
+LIVE_SRCS    := live/live.c live/chip.c sim/board.c $(BUILD)/pump.chip.c
+LIVE_BIN     := $(BUILD)/pump-live
+EEPROM       ?= $(BUILD)/eeprom.bin
+
+.PHONY: all system issues live live-test clean
 
 all: system
 
@@ -66,6 +72,20 @@ $(SIMAVR_LIB): $(SIMAVR_DEPS) | $(BUILD)
 
 $(SIM_BIN): $(SIM_SRCS) sim/sim.h $(SIMAVR_LIB)
 	$(CC) $(SIM_CFLAGS) -o $@ $(SIM_SRCS) $(SIMAVR_LIB) $(SIM_LDFLAGS)
+
+# interactive simulator; the Wokwi chip is copied so that it includes live/wokwi-api.h
+# and not the one for WebAssembly, which wokwi-cli downloads next to it
+live: $(LIVE_BIN) $(FIRMWARE_ELF)
+	@./$(LIVE_BIN) $(FIRMWARE_ELF) $(EEPROM)
+
+live-test: $(LIVE_BIN) $(FIRMWARE_ELF)
+	python3 live/test_live.py $(LIVE_BIN) $(FIRMWARE_ELF)
+
+$(BUILD)/pump.chip.c: ../wokwi/pump.chip.c | $(BUILD)
+	cp $< $@
+
+$(LIVE_BIN): $(LIVE_SRCS) $(wildcard live/*.h) sim/sim.h $(SIMAVR_LIB)
+	$(CC) $(SIM_CFLAGS) -Ilive -o $@ $(LIVE_SRCS) $(SIMAVR_LIB) $(SIM_LDFLAGS)
 
 $(BUILD):
 	mkdir -p $@

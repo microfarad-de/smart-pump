@@ -68,3 +68,9 @@ test: all
 	$(MAKE) -C test system
 
 .PHONY: test
+
+# interactive simulator in the terminal, see test/README.md
+sim: all
+	$(MAKE) -C test live
+
+.PHONY: sim

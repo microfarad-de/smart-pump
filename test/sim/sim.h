@@ -56,4 +56,13 @@ int         board_millis_rollover (uint32_t ms);       // let millis () roll ove
 void        board_reboot (void);                       // power-on reset keeping the EEPROM
 int         board_unexpected_resets (void);            // resets other than board_reboot () (watchdog, crash)
 
+/* Only used by the interactive simulator (test/live) */
+#define     BOARD_EEPROM_SIZE 1024
+enum { ANALOG_CURRENT = 2, ANALOG_LEVEL = 3 };         // A2, A3
+void        board_analog_hook (void (*hook)(void));    // called after every output edge and reset, sets the analog inputs instead of board_current/_level
+void        board_analog (int channel, float volts);   // voltage at an analog input
+uint8_t    *board_eeprom (void);                       // live EEPROM content, NULL on error
+int         board_symbol (const char *name);           // RAM address of a firmware variable, -1 unknown
+uint16_t    board_ram16 (int address);                 // 16 bit value in RAM
+
 #endif // __SIM_H
