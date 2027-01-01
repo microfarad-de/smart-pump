@@ -8,14 +8,13 @@ Controller for a caravan's 12 V water pump: stops when the pump runs dry or the 
 - `src/` - git submodules (Adc, Button, Cli, Led, Nvm, Trace). Do not edit them here; they live in separate repos. Init with `git submodule update --init` (URLs use SSH).
 - `arduino-mk/` - submodule, Arduino-Makefile used by `Makefile`. `tools/serial-console` - serial terminal.
 - `test/` - system tests: the firmware ELF on a simulated ATmega328P (simavr), see Tests. Not compiled into the firmware.
-- `diagram.json`, `wokwi.toml` - interactive Wokwi model; needs a build with `SIM` defined.
+- `diagram.json`, `wokwi.toml`, `wokwi/` - interactive Wokwi model with a custom chip for pump, shunt and level probe (`wokwi/pump.chip.c`, compiled `.wasm` committed); runs the normal firmware build. See `wokwi/README.md`.
 - `release.sh` - stamps version/date into the `.ino` header and zips the source. `make clean` runs `release.sh clean`, which deletes the release zips: use `rm -rf build-*` for a clean build.
 
 ## Build
 
 - `make` from the repo root (arduino-mk; `ARDUINO_DIR` is auto-detected from `/Applications/Arduino.app`). Output and the flash/RAM report go to `build-pro-16MHzatmega328/`.
 - Uploading needs `MONITOR_PORT` and the custom bootloader (github.com/microfarad-de/bootloader).
-- Keep `SIM` at the top of the `.ino` commented out in commits.
 
 ## Tests
 

@@ -11,41 +11,73 @@
       "attrs": {}
     },
     {
-      "type": "wokwi-slide-potentiometer",
-      "id": "level",
-      "top": 40,
-      "left": 30,
+      "type": "chip-pump",
+      "id": "pump",
+      "top": 150,
+      "left": 170,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-pushbutton",
+      "id": "btnDry",
+      "top": 60,
+      "left": 0,
       "attrs": {
-        "value": "0",
-        "travelLength": "60"
+        "color": "yellow",
+        "label": "Dry run",
+        "key": "D",
+        "bounce": "0"
       }
     },
     {
-      "type": "wokwi-text",
-      "id": "levelLabel",
-      "top": 10,
-      "left": 45,
+      "type": "wokwi-led",
+      "id": "ledDry",
+      "top": 50,
+      "left": 90,
       "attrs": {
-        "text": "LEVEL input (A3)"
+        "color": "yellow"
       }
     },
     {
-      "type": "wokwi-slide-potentiometer",
-      "id": "current",
-      "top": 250,
-      "left": 30,
+      "type": "wokwi-pushbutton",
+      "id": "btnFrost",
+      "top": 180,
+      "left": 0,
       "attrs": {
-        "value": "0",
-        "travelLength": "60"
+        "color": "blue",
+        "label": "Frost",
+        "key": "F",
+        "bounce": "0"
       }
     },
     {
-      "type": "wokwi-text",
-      "id": "currentLabel",
-      "top": 220,
-      "left": 25,
+      "type": "wokwi-led",
+      "id": "ledFrost",
+      "top": 170,
+      "left": 90,
       "attrs": {
-        "text": "Shunt/current sense (A2)"
+        "color": "blue"
+      }
+    },
+    {
+      "type": "wokwi-pushbutton",
+      "id": "btnFull",
+      "top": 300,
+      "left": 0,
+      "attrs": {
+        "color": "green",
+        "label": "Tank full",
+        "key": "T",
+        "bounce": "0"
+      }
+    },
+    {
+      "type": "wokwi-led",
+      "id": "ledFull",
+      "top": 290,
+      "left": 90,
+      "attrs": {
+        "color": "green"
       }
     },
     {
@@ -64,7 +96,7 @@
       "type": "wokwi-led",
       "id": "statusLed",
       "top": 345,
-      "left": 618,
+      "left": 530,
       "attrs": {
         "color": "red",
         "label": "D1 status"
@@ -74,7 +106,7 @@
       "type": "wokwi-led",
       "id": "motorLed",
       "top": 175,
-      "left": 618,
+      "left": 530,
       "attrs": {
         "color": "blue",
         "label": "Motor/MOSFET output"
@@ -86,18 +118,30 @@
       "top": 430,
       "left": 20,
       "attrs": {
-        "text": "Functional Wokwi model: the 12V regulator, AC-coupled LEVEL network, MOSFET, flyback diode and 0.25-ohm shunt are replaced by interactive 0-5V inputs and LEDs because Wokwi does not simulate the complete analog/power stage."
+        "text": "Functional Wokwi model: the custom chip (wokwi/pump.chip.c) replaces the MOSFET, the pump with its 0.25-ohm shunt and the level probe. Each press of Dry run, Frost or Tank full turns the condition on or off, its LED shows that it is on."
       }
     }
   ],
   "connections": [
-    [ "nano:5V", "level:VCC", "red", [ "v-20", "h-245" ] ],
-    [ "nano:GND.1", "level:GND", "black", [ "v-10", "h-260" ] ],
-    [ "level:SIG", "nano:A3", "green", [ "h165", "v65" ] ],
+    [ "nano:9", "pump:MOSFET", "orange", [] ],
+    [ "nano:8", "pump:PULSE", "violet", [] ],
+    [ "pump:CURRENT", "nano:A2", "green", [] ],
+    [ "pump:LEVEL", "nano:A3", "blue", [] ],
+    [ "pump:GND", "nano:GND.1", "black", [] ],
 
-    [ "nano:5V", "current:VCC", "red", [ "v160", "h-245" ] ],
-    [ "nano:GND.1", "current:GND", "black", [ "v175", "h-260" ] ],
-    [ "current:SIG", "nano:A2", "green", [ "h180", "v-35" ] ],
+    [ "btnDry:1.r", "pump:DRY", "gold", [] ],
+    [ "btnFrost:1.r", "pump:FROST", "gold", [] ],
+    [ "btnFull:1.r", "pump:FULL", "gold", [] ],
+    [ "btnDry:2.r", "pump:GND", "black", [] ],
+    [ "btnFrost:2.r", "pump:GND", "black", [] ],
+    [ "btnFull:2.r", "pump:GND", "black", [] ],
+
+    [ "pump:DRY_LED", "ledDry:A", "orange", [] ],
+    [ "pump:FROST_LED", "ledFrost:A", "orange", [] ],
+    [ "pump:FULL_LED", "ledFull:A", "orange", [] ],
+    [ "ledDry:C", "pump:GND", "black", [] ],
+    [ "ledFrost:C", "pump:GND", "black", [] ],
+    [ "ledFull:C", "pump:GND", "black", [] ],
 
     [ "nano:11", "sw1:1.l", "green", [ "v80", "h-15" ] ],
     [ "sw1:2.l", "nano:GND.2", "black", [ "v35", "h75", "v-10" ] ],

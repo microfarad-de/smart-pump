@@ -174,4 +174,4 @@ A fix of firmware behaviour gets a scenario (or a changed one) that fails withou
 ### Known simulation limits
 
 - The `Nvm` field order and the `G.state` numbers are hard-coded in `sim/board.c` (`nvmField ()`) and `sim/scenario.c` (`states`); update them with the firmware.
-- Not covered: the analog side (probe network, shunt filter, supply), the bootloader and upload, builds with `SIM`, an actual watchdog reset (only its configuration is checked).
+- Not covered: the analog side (probe network, shunt filter, supply), the bootloader and upload, an actual watchdog reset (only its configuration is checked).

@@ -69,7 +69,6 @@
 /*
  * Configuration parameters
  */
-//#define SIM                          // Simulator build
 #define SERIAL_BAUD            115200  // Serial communication baud rate
 #define ADC_AVG_SAMPLES            16  // Number of ADC samples to be averaged
 #define ADC_I_FROST_DEFAULT      1000  // Default ADC current reading threshold for triggering frost protection
@@ -326,9 +325,6 @@ void loop () {
     }
     else if (level == LEVEL_LOW) {
       G.levelAdcValL = Adc.result[LEVEL_APIN];
-      #ifdef SIM
-      if (G.levelAdcValL > 511) G.levelAdcValL = 1023 - G.levelAdcValL;
-      #endif
     }
     // The difference would wrap around for H < L (unsigned)
     G.levelAdcVal = G.levelAdcValH > G.levelAdcValL ? G.levelAdcValH - G.levelAdcValL : 0;
