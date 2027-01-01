@@ -55,21 +55,21 @@ FAIL  calibration_timeout.scn (simulated 1516 s in 8.7 s)
 ```
  LED: ●    Pump: ● on     State: PUMP        I_adc: 860     L_adc: 919
 
- [ SW1 ] [ Dry run ○ ] [ Frost ○ ] [ Tank full ○ ] [ Reset ] [ Speed x1 ]
+ [ Button ] [ Dry run ○ ] [ Frost ○ ] [ Tank full ○ ] [ Reset ] [ Speed x1 ]
 ```
 
 | Button | Keys | Function |
 |---|---|---|
-| SW1 | Ctrl-S | push button of the controller, short press |
-| | Ctrl-L | holds SW1 until the key is pressed again; the panel shows the time |
+| Button | Ctrl-S | push button of the controller (SW1 in the schematic), short press |
+| | Ctrl-L | holds Button until the key is pressed again; the panel shows the time |
 | Dry run, Frost, Tank full | Ctrl-D, Ctrl-F, Ctrl-T | turn the condition on or off: the pump runs dry (0.6 A), the pump is stalled, the tank is full. They can also be set before the pump is started. Dry run and Frost turn each other off |
 | Reset | Ctrl-R | restarts the controller, the EEPROM is kept |
-| Speed | Ctrl-X | real time, 10 or 100 times faster; always real time while SW1 is held, so that a click does not become a long press |
+| Speed | Ctrl-X | real time, 10 or 100 times faster; always real time while Button is held, so that a click does not become a long press |
 | | Ctrl-C | quit |
 
-- All buttons also work with the mouse, SW1 is pressed as long as the mouse button is held.
+- All buttons also work with the mouse, Button is pressed as long as the mouse button is held.
 - Everything else that is typed goes to the serial port with Enter (`h` lists the commands). Up and down recall earlier commands, page up and down or the mouse wheel scroll the serial monitor.
-- The EEPROM is saved in `test/build/eeprom.bin`, so the calibration and the trace log survive a restart. Delete the file to start with a blank EEPROM, or use another one with `make sim EEPROM=<file>` (path relative to `test/`). The first start needs a calibration: hold SW1 for 5 s, hold it for 1 s, turn on Dry run, hold SW1 for 1 s, turn off Dry run.
+- The EEPROM is saved in `test/build/eeprom.bin`, so the calibration and the trace log survive a restart. Delete the file to start with a blank EEPROM, or use another one with `make sim EEPROM=<file>` (path relative to `test/`). The first start needs a calibration: hold Button for 5 s, hold it for 1 s, turn on Dry run, hold Button for 1 s, turn off Dry run.
 
 Files: `live/live.c` (user interface), `live/pump.c` (model of the pump, the shunt and the level probe) and `sim/board.c` (shared with the tests).
 

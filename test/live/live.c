@@ -64,7 +64,7 @@ static const struct {
   const char *color;  // color of the LED, NULL: button without a condition
   int condition;      // condition that the button turns on and off, see pump.h
 } buttons[BTN_COUNT] = {
-  { "SW1",       "^S", NULL,   0 },
+  { "Button",    "^S", NULL,   0 },
   { "Dry run",   "^D", YELLOW, PUMP_DRY },
   { "Frost",     "^F", BLUE,   PUMP_FROST },
   { "Tank full", "^T", GREEN,  PUMP_FULL },
@@ -80,7 +80,7 @@ static int       speed;                 // index
 enum { G_STATE = 0, G_I = 2, G_L = 8 };
 static int varG;                        // RAM address, -1 unknown
 
-/* SW1 */
+/* SW1 in the schematic: push button of the controller, "Button" on the screen */
 static int      swMouse, swHold;        // held with the mouse, held with the keyboard
 static uint64_t swClickEnd;             // end of a press from the keyboard in simulated ms, 0: none
 static int      swDown;                 // level given to the board
@@ -462,7 +462,7 @@ static void drawTitle (void) {
   add (row, "    Time: %llud %02llu:%02llu:%02llu", (unsigned long long)(s / 86400),
        (unsigned long long)(s / 3600 % 24), (unsigned long long)(s / 60 % 60), (unsigned long long)(s % 60));
   if (swDown) {
-    add (row, "    " INVERSE " SW1 held %.1f s " RESET, (double)(board_ms () - swDownMs) / 1000);
+    add (row, "    " INVERSE " Button held %.1f s " RESET, (double)(board_ms () - swDownMs) / 1000);
   }
   drawRow (1, row);
 }
@@ -546,7 +546,7 @@ static void draw (void) {
   drawTitle ();
   drawStatus ();
   drawButtons ();
-  drawRow (PANEL_ROWS - 1,HINT " Hold SW1: mouse button, or ^L to press and ^L to release     Quit: ^C");
+  drawRow (PANEL_ROWS - 1,HINT " Hold Button: mouse button, or ^L to press and ^L to release     Quit: ^C");
   const char *title = scrollBack ? "Serial monitor (scrolled, PgDn) " : "Serial monitor ";
   int fill = screenCols - 2 - (int)strlen (title);
   snprintf (row, sizeof row, " " BOLD "%s" RESET, title);

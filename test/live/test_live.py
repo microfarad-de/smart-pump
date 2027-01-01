@@ -36,7 +36,7 @@ ROWS, COLS = 40, 100
 # Rows of the panel, see live.c
 TITLE, STATUS, BUTTONS, DIVIDER = 1, 3, 5, 8
 
-# Time to wait after the end of a long press of SW1 before the next press. The firmware acts
+# Time to wait after the end of a long press of Button before the next press. The firmware acts
 # on a long press while the button is still held, so its reaction does not show that the
 # button has been released, and it ignores a release of less than 40 ms (debouncing).
 DEBOUNCE = 0.3
@@ -171,13 +171,13 @@ def test_operation(sim, eeprom):
     check(sim, "status LED blinks", dark and sim.wait(lambda: "LED: ●" in sim.line(STATUS), 2))
 
     # Calibration with the mouse and with the keyboard
-    sim.mouse("SW1", True)
-    expect(sim, "SW1 held with the mouse", TITLE, "SW1 held")
+    sim.mouse("Button", True)
+    expect(sim, "Button held with the mouse", TITLE, "Button held")
     sim.run(5.3)
-    sim.mouse("SW1", False)
+    sim.mouse("Button", False)
     expect(sim, "long press starts the calibration", STATUS, "State: CAL pump", "Pump: ● on")
     sim.run(DEBOUNCE)
-    sim.click("SW1", 1.3)
+    sim.click("Button", 1.3)
     sim.run(DEBOUNCE)
     expect(sim, "pumping current stored", STATUS, "State: CAL dry")
     sim.click("Dry run")
@@ -187,7 +187,7 @@ def test_operation(sim, eeprom):
     sim.run(1.4)
     sim.type(ctrl("L"))
     sim.run(DEBOUNCE)
-    expect(sim, "dry run current stored, SW1 held with ^L", STATUS, "State: OFF")
+    expect(sim, "dry run current stored, Button held with ^L", STATUS, "State: OFF")
     sim.type(ctrl("D"))
     expect(sim, "dry run turned off with ^D", BUTTONS, "Dry run ○")
     sim.type("r\r")
@@ -199,7 +199,7 @@ def test_operation(sim, eeprom):
     sim.type(ctrl("S"))
     expect(sim, "^S stops the pump", STATUS, "State: OFF", "Pump: ○ off")
     sim.run(0.5)
-    sim.click("SW1")
+    sim.click("Button")
     expect(sim, "short click starts the pump", STATUS, "State: PUMP")
     sim.type(ctrl("F"))
     expect(sim, "frost stops the pump", STATUS, "State: OFF")
@@ -233,10 +233,10 @@ def test_operation(sim, eeprom):
     expect(sim, "pump timeout after 10 min", STATUS, "State: OFF", seconds=20)
     sim.type("t 1\r")
     expect(sim, "timeout in the trace log", None, "OFF timeout")
-    sim.click("SW1")
+    sim.click("Button")
     expect(sim, "a click is no long press at 100 times", STATUS, "State: PUMP", seconds=2)
-    sim.mouse("SW1", True)
-    sim.mouse("SW1", False)
+    sim.mouse("Button", True)
+    sim.mouse("Button", False)
     expect(sim, "very short click", STATUS, "State: OFF", seconds=2)
     sim.type(ctrl("X"))
     expect(sim, "real time again", BUTTONS, "Speed x1 ")
@@ -253,7 +253,7 @@ def test_operation(sim, eeprom):
     sim.resize(24, 80)
     expect(sim, "smaller window", 24, " >")
     sim.type(ctrl("L"))
-    expect(sim, "SW1 held in the small window", TITLE, "SW1 held")
+    expect(sim, "Button held in the small window", TITLE, "Button held")
     width = max(len(sim.line(r).rstrip()) for r in range(1, 25))
     check(sim, f"fits into 80 columns ({width})", width <= 80)
     sim.type(ctrl("L"))
