@@ -50,9 +50,10 @@ typedef struct {
 } Ctx;
 
 
-/* Names of the resting values of G.state (enum in smart-pump.ino; the *_E entry states last less than a loop) */
-static const struct { const char *name; long value; } states[] = {
-  { "error", 1 }, { "off", 3 }, { "standby", 5 }, { "pump", 7 }, { "cal-pump", 9 }, { "cal-dry", 10 },
+/* Names of the states in the scenarios and in the reply to "s" (stateText () in smart-pump.ino) */
+static const struct { const char *name; const char *text; } states[] = {
+  { "error", "ERROR" }, { "off", "OFF" }, { "standby", "STANDBY" }, { "pump", "PUMP" },
+  { "cal-pump", "CAL pump" }, { "cal-dry", "CAL dry" },
 };
 
 
@@ -156,11 +157,11 @@ static void sendLine (const char *line) {
 
 /*
  * Send a query ("s" or "r"), wait for the complete reply (it ends with an empty line)
- * and read the value of the line "  <key> = <value>" (any spacing before the '=').
+ * and copy the text after "= " of the line "  <key> = <text>" (any spacing before the '=').
  * The mark for the serial checks of the scenario is kept.
  * Returns 0 ok, -2 no complete reply (or CPU stopped), -3 key not found.
  */
-static int queryValue (const char *cmd, const char *key, long *value) {
+static int queryText (const char *cmd, const char *key, char *out, size_t size) {
   size_t mark = serialMark;
   sendLine (cmd);
   const char *reply;
@@ -175,10 +176,9 @@ static int queryValue (const char *cmd, const char *key, long *value) {
     size_t n = strlen (key);
     if (strncmp (p, key, n)) continue;
     const char *eq = p + n + strspn (p + n, " ");
-    if (*eq != '=') continue;
-    char *numEnd;
-    *value = strtol (eq + 1, &numEnd, 10);
-    if (numEnd != eq + 1) rv = 0;
+    if (eq[0] != '=' || eq[1] != ' ') continue;
+    snprintf (out, size, "%.*s", (int)strcspn (eq + 2, "\r\n"), eq + 2);
+    rv = 0;
     break;
   }
   serialMark = mark;
@@ -186,12 +186,12 @@ static int queryValue (const char *cmd, const char *key, long *value) {
 }
 
 
-/* Name of a G.state value */
-static const char *stateName (long value) {
-  for (size_t i = 0; i < sizeof states / sizeof states[0]; i++) {
-    if (states[i].value == value) return states[i].name;
-  }
-  return "unknown";
+/* Like queryText (), for a number; returns -3 also if the text is not a number */
+static int queryValue (const char *cmd, const char *key, long *value) {
+  char text[32];
+  int  rv = queryText (cmd, key, text, sizeof text);
+  if (rv) return rv;
+  return parseInt (text, value) ? -3 : 0;
 }
 
 
@@ -286,14 +286,14 @@ static int cmdExpect (const Ctx *c, int argc, char **argv) {
   }
 
   if (argc == 3 && !strcmp (what, "state")) {
-    long value, want = -1;
+    const char *want = NULL;
     for (size_t i = 0; i < sizeof states / sizeof states[0]; i++) {
-      if (!strcmp (states[i].name, argv[2])) want = states[i].value;
+      if (!strcmp (states[i].name, argv[2])) want = states[i].text;
     }
-    if (want < 0) return fail (c, "unknown state '%s'", argv[2]);
-    if (queryValue ("s", "State", &value)) return fail (c, "no reply to 's'");
-    if (value == want) return 0;
-    return fail (c, "state is %ld (%s), expected %s", value, stateName (value), argv[2]);
+    if (!want) return fail (c, "unknown state '%s'", argv[2]);
+    if (queryText ("s", "State", text, sizeof text)) return fail (c, "no state in the reply to 's'");
+    if (!strcmp (text, want)) return 0;
+    return fail (c, "state is \"%s\", expected \"%s\"", text, want);
   }
 
   // expect led on|off: steady for at least 3 s; expect led blink <on ms> <off ms>: +-10%

@@ -229,6 +229,7 @@ int     cmdSetFrost (int argc, char **argv);
 int     cmdTrace    (int argc, char **argv);
 int     cmdTraceLvl (int argc, char **argv);
 void    printVersion (uint8_t indent);
+const __FlashStringHelper *stateText (void);
 
 
 
@@ -599,11 +600,37 @@ void mosfetOn (void) {
 
 
 /*
- * CLI command for displaying the ADC reading
+ * Return the name of the main state
+ * No default label, so that a state without a name is a compiler error (requires -Wall)
+ */
+#pragma GCC diagnostic push
+#pragma GCC diagnostic error "-Wswitch"
+const __FlashStringHelper *stateText (void) {
+  switch (G.state) {
+    case G.ERROR_E:
+    case G.ERROR:      return F("ERROR");
+    case G.OFF_E:
+    case G.OFF:        return F("OFF");
+    case G.STANDBY_E:
+    case G.STANDBY:    return F("STANDBY");
+    case G.PUMP_E:
+    case G.PUMP:       return F("PUMP");
+    case G.CAL_E:
+    case G.CAL_I_PUMP: return F("CAL pump");
+    case G.CAL_I_DRY:  return F("CAL dry");
+  }
+  return F("?");
+}
+#pragma GCC diagnostic pop
+
+
+/*
+ * CLI command for displaying the state and the ADC readings
  */
 int cmdShow (int argc, char **argv) {
   Cli.xprintf (F("Realtime data:\r\n"));
-  Cli.xprintf (F("  State   = %u\r\n"), G.state);
+  Cli.xprintf (F("  State   = "));
+  Cli.xputs   (stateText ());
   Cli.xprintf (F("  MOSFET  = %u\r\n"), G.mosfet);
   Cli.xprintf (F("  I_adc   = %u\r\n"), G.iAdcVal);
   Cli.xprintf (F("  L_adc_h = %u\r\n"), G.levelAdcValH);

@@ -180,7 +180,7 @@ Check:
 | `expect led on\|off` | the LED is steady for at least 3 s |
 | `expect led blink <on ms> <off ms>` | the last complete phases match within 10 % (let two periods pass after a pattern change) |
 | `expect level-pulse <min ms> <max ms>` | both phases of the probe pulse are in the range |
-| `expect status <key> <min> [<max>]` | sends `s` and checks a value (`State`, `MOSFET`, `I_adc`, `L_adc_h`, `L_adc_l`, `L_adc`) |
+| `expect status <key> <min> [<max>]` | sends `s` and checks a value (`MOSFET`, `I_adc`, `L_adc_h`, `L_adc_l`, `L_adc`) |
 | `expect config <key> <min> [<max>]` | sends `r` and checks a value (`I_dry`, `I_pump`, `I_thr_dry`) |
 | `expect nvm <field> <min> [<max>]` | the value in EEPROM is in the range |
 | `expect serial <text>` / `expect no-serial <text>` | the output since the last `send` or `mark` contains / does not contain text |
@@ -203,5 +203,5 @@ A fix of firmware behaviour gets a scenario (or a changed one) that fails withou
 
 ### Known simulation limits
 
-- The `Nvm` field order and the `G.state` numbers are hard-coded in `sim/board.c` (`nvmField ()`) and `sim/scenario.c` (`states`), the offsets of the first fields of `G` and the state names in `live/live.c`; update them with the firmware.
+- The `Nvm` field order and the state names printed by `s` are hard-coded in `sim/board.c` (`nvmField ()`) and `sim/scenario.c` (`states`), the offsets of the first fields of `G` and the `G.state` numbers with their names in `live/live.c`; update them with the firmware.
 - Not covered: the analog side (probe network, shunt filter, supply), the bootloader and upload, an actual watchdog reset (only its configuration is checked).

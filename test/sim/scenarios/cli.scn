@@ -10,7 +10,7 @@ run 1s
 send s
 run 100ms
 expect serial Realtime data:
-expect serial   State   = 7
+expect serial   State   = PUMP
 expect serial   MOSFET  = 1
 expect serial   I_adc   = 600
 expect serial   L_adc_h = 920
@@ -19,7 +19,7 @@ expect serial   L_adc   = 920
 send .
 run 100ms
 expect serial Realtime data:
-expect serial   State   = 7
+expect serial   State   = PUMP
 send r
 run 100ms
 expect serial Calibration data:

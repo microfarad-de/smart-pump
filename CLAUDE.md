@@ -27,7 +27,7 @@ Controller for a caravan's 12 V water pump: stops when the pump runs dry or the 
 ## Conventions and gotchas
 
 - Cooperative loop with idle sleep between Timer0 ticks (~1 ms per pass); never block. The 8 s watchdog is fed once per pass.
-- States come in pairs: `X_E` runs the entry actions once and falls through to `X`. Change the state by assigning the `_E` value. Comparisons rely on the enum order (`G.state < G.CAL_E`, `G.state > G.OFF`), the test harness on its numbers (`states` in `test/sim/scenario.c`).
+- States come in pairs: `X_E` runs the entry actions once and falls through to `X`. Change the state by assigning the `_E` value. Comparisons rely on the enum order (`G.state < G.CAL_E`, `G.state > G.OFF`), the simulator `make sim` on its numbers. The command `s` prints the names (`stateText ()`), which the test harness checks (`states` in `test/sim/scenario.c`).
 - `Button.falling ()` consumes the event: only the first caller in a pass sees it. The release after a long press gives no `falling ()` event.
 - One ADC averaging run takes ~65 ms (2 inputs, 16 samples, 2 passes each) and clocks the probe pulse. The level signal is the difference between the readings with the pulse high and low; it rises as the water level falls.
 - `iDry`/`iPump` are raw ADC counts against the 1.1 V reference, valid if `iDry` is more than 100 below `iPump`.
