@@ -61,11 +61,14 @@ expect pump on
 current 1015
 run until pump off max 1500ms
 
-# Invalid values select the default, a missing value changes nothing
+# Without a value, the threshold is only printed. Invalid values select the default.
+run 200ms                               # the stop has been logged
+mark
 send f
 run 200ms
-expect no-serial I_frost
+expect serial I_frost = 1015
 expect nvm iFrost 1015
+expect eeprom-writes 0
 send f 949
 run 200ms
 expect serial I_frost = 1000

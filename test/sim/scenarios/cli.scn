@@ -1,4 +1,4 @@
-# Serial commands: status (s and its alias .), calibration data (r), help (h), unknown
+# Serial commands: status (s and its alias .), configuration (r), help (h), unknown
 # command. Queries do not disturb the pump.
 
 nvm iPump 600                           # calibrated: dry run threshold (600 + 200) / 2 = 400
@@ -9,7 +9,7 @@ press 100ms
 run 1s
 send s
 run 100ms
-expect serial Realtime data:
+expect serial Real-time readings:
 expect serial   State   = PUMP
 expect serial   MOSFET  = 1
 expect serial   I_adc   = 600
@@ -18,23 +18,24 @@ expect serial   L_adc_l = 0
 expect serial   L_adc   = 920
 send .
 run 100ms
-expect serial Realtime data:
+expect serial Real-time readings:
 expect serial   State   = PUMP
 send r
 run 100ms
-expect serial Calibration data:
-expect serial   I_dry     = 200
-expect serial   I_pump    = 600
-expect serial   I_thr_dry = 400
-expect serial   I_frost   = 1000
+expect serial System configuration:
+expect serial "  I_dry       = 200"
+expect serial "  I_pump      = 600"
+expect serial "  I_thr_dry   = 400"
+expect serial "  I_frost     = 1000"
+expect serial "  Trace level = 1"
 expect serial   V 4.
 send h
 run 200ms
 expect serial Commands:
-expect serial : Show real time readings
-expect serial : Show the calibration data
-expect serial : Set NVM value (arg: <idx> <value>)
-expect serial : Set frost threshold (arg: <950..1020>)
+expect serial : Show real-time readings
+expect serial : Show the system configuration
+expect serial : Print or set NVM value (arg: [<idx> [<value>]])
+expect serial : Print or set frost threshold (arg: [950..1020])
 expect serial : Print the trace log
 expect serial : Print or set trace level (arg: [0..1])
 expect serial : Help

@@ -99,7 +99,7 @@ The level voltage is calculated from the circuit in the [schematic](../doc/schem
 | `level_pulse.scn` | symmetrical probe pulse in every state |
 | `timeout.scn`, `top_up_timeout.scn` | 10 min maximum pump run time, after a start with the button and out of standby |
 | `frost.scn` | off after 1 s at 1000 or more, 999 allowed, inrush current ignored, stable off state, standby ends |
-| `frost_threshold.scn` | `f` sets the frost threshold (950 to 1020), applied at once and kept over a power-up; any other value, also in EEPROM, selects 1000; no side effect on a running calibration |
+| `frost_threshold.scn` | `f` prints or sets the frost threshold (950 to 1020), applied at once and kept over a power-up; any other value, also in EEPROM, selects 1000; no side effect on a running calibration |
 | `frost_top_up.scn` | the same during a top-up out of standby; repeated short current peaks do not add up |
 | `calibration.scn` | the procedure in the main README: hold times, LED patterns, stored values, reboot, new threshold in use |
 | `calibration_invalid.scn` | a difference of 100 or less ends in the error state, 101 is accepted |
@@ -115,7 +115,7 @@ The level voltage is calculated from the circuit in the [schematic](../doc/schem
 | `trace_level.scn` | `tl` disables and enables the trace log, stored in EEPROM; invalid levels select the default; no side effect on the error state or a running calibration |
 | `trace_overflow.scn` | a full log overwrites its oldest messages and leaves the calibration data untouched |
 | `cli.scn` | `s`, `.`, `r`, `h`, unknown command |
-| `cli_nvm.scn` | `n` stores and applies values, argument count, an invalid pair stops the pump |
+| `cli_nvm.scn` | `n` stores and applies values, prints them without a value to set, an invalid pair stops the pump |
 | `cli_nvm_index.scn` | `n` refuses an index outside 0..3 and changes nothing (regression test for the fixed missing check) |
 | `power_loss.scn` | after a power loss in any state the pump stays off, calibration kept |
 | `power_save.scn` | the CPU sleeps more than 90 % of the time, watchdog enabled with 8 s |
@@ -181,7 +181,7 @@ Check:
 | `expect led blink <on ms> <off ms>` | the last complete phases match within 10 % (let two periods pass after a pattern change) |
 | `expect level-pulse <min ms> <max ms>` | both phases of the probe pulse are in the range |
 | `expect status <key> <min> [<max>]` | sends `s` and checks a value (`MOSFET`, `I_adc`, `L_adc_h`, `L_adc_l`, `L_adc`) |
-| `expect config <key> <min> [<max>]` | sends `r` and checks a value (`I_dry`, `I_pump`, `I_thr_dry`) |
+| `expect config <key> <min> [<max>]` | sends `r` and checks a value (`I_dry`, `I_pump`, `I_thr_dry`, `I_frost`) |
 | `expect nvm <field> <min> [<max>]` | the value in EEPROM is in the range |
 | `expect serial <text>` / `expect no-serial <text>` | the output since the last `send` or `mark` contains / does not contain text |
 | `expect pin <D0..D13\|A0..A5> input\|input-pullup\|output\|output-low` | the pin is configured that way |

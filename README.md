@@ -71,7 +71,7 @@ If the LED stays constantly lit and briefly turns off twice per second, then cal
 
 ## Frost Protection
 
-The pump is turned off if its current reaches the frost threshold for 1 second, which means that it is stalled, e.g. frozen. The threshold is an ADC reading (`I_adc` of the command `s`) and 1000 by default. If the protection triggers although the pump runs normally, e.g. at a high supply voltage, enter `f 1020` in a serial terminal (115200 baud) to raise the threshold. Values from 950 to 1020 are allowed, any other value selects the default. The setting is stored in the EEPROM, and the command `r` shows it as `I_frost`.
+The pump is turned off if its current reaches the frost threshold for 1 second, which means that it is stalled, e.g. frozen. The threshold is an ADC reading (`I_adc` of the command `s`) and 1000 by default. If the protection triggers although the pump runs normally, e.g. at a high supply voltage, enter `f 1020` in a serial terminal (115200 baud) to raise the threshold. Values from 950 to 1020 are allowed, any other value selects the default. `f` without a value prints the current setting, which is stored in the EEPROM. The command `r` shows it as `I_frost`.
 
 ## Trace Log
 
@@ -90,7 +90,7 @@ The controller keeps a log of the last 200 events in its EEPROM, which survives 
 
 A word in capitals is the state that the controller has entered at this time.
 
-The log is enabled by default. `tl 0` disables it, `tl 1` enables it again, and `tl` prints the current setting, which is stored in the EEPROM. The stored events can still be printed while the log is disabled.
+The log is enabled by default. `tl 0` disables it, `tl 1` enables it again, and `tl` prints the current setting, which is stored in the EEPROM. The command `r` shows it as `Trace level`. The stored events can still be printed while the log is disabled.
 
 The time counts from the last power-up, the last line shows the current time. `I` is the pump current and `L` the tank level, both as ADC readings (`I_adc` and `L_adc` of the command `s`). A smaller `L` means a higher water level.
 

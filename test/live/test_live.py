@@ -191,7 +191,7 @@ def test_operation(sim, eeprom):
     sim.type(ctrl("D"))
     expect(sim, "dry run turned off with ^D", BUTTONS, "Dry run ○")
     sim.type("r\r")
-    expect(sim, "serial command", None, "I_pump    = 860", "I_dry     = 139")
+    expect(sim, "serial command", None, "I_pump      = 860", "I_dry       = 139")
 
     # Start and stop, conditions
     sim.type(ctrl("S"))
@@ -225,7 +225,7 @@ def test_operation(sim, eeprom):
     sim.type("\033")
     sim.run(0.2)
     sim.type("s\r")
-    expect(sim, "ESC key does no harm", None, "Realtime data:")
+    expect(sim, "ESC key does no harm", None, "Real-time readings:")
 
     # Fast-forward
     sim.type(ctrl("X") + ctrl("X"))

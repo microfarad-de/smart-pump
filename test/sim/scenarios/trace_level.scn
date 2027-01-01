@@ -17,6 +17,9 @@ expect serial Trace level = 0
 expect nvm traceLevel 0
 expect nvm iDry 200
 expect nvm iPump 600
+send r
+run 100ms
+expect serial "  Trace level = 0"
 mark
 press 100ms
 run 7s

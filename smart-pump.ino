@@ -269,13 +269,13 @@ void setup () {
   printVersion (0);
   Serial.println ("");
   Serial.println (F("'h' for help"));
-  Cli.newCmd     ("s"   , F("Show real time readings")                  , cmdShow);
-  Cli.newCmd     ("."   , ""                                            , cmdShow);
-  Cli.newCmd     ("r"   , F("Show the calibration data")                , cmdRom);
-  Cli.newCmd     ("n"   , F("Set NVM value (arg: <idx> <value>)")       , cmdSetNvm);
-  Cli.newCmd     ("f"   , F("Set frost threshold (arg: <950..1020>)")   , cmdSetFrost);
-  Cli.newCmd     ("t"   , F("Print the trace log (arg: [<latest n>])")  , cmdTrace);
-  Cli.newCmd     ("tl"  , F("Print or set trace level (arg: [0..1])")   , cmdTraceLvl);
+  Cli.newCmd     ("s"   , F("Show real-time readings")                        , cmdShow);
+  Cli.newCmd     ("."   , ""                                                  , cmdShow);
+  Cli.newCmd     ("r"   , F("Show the system configuration")                  , cmdRom);
+  Cli.newCmd     ("n"   , F("Print or set NVM value (arg: [<idx> [<value>]])"), cmdSetNvm);
+  Cli.newCmd     ("f"   , F("Print or set frost threshold (arg: [950..1020])"), cmdSetFrost);
+  Cli.newCmd     ("t"   , F("Print the trace log (arg: [<latest n>])")        , cmdTrace);
+  Cli.newCmd     ("tl"  , F("Print or set trace level (arg: [0..1])")         , cmdTraceLvl);
 
   AdcPin_t adcPins[NUM_APINS] = {I_APIN, LEVEL_APIN};
   Adc.initialize (ADC_PRESCALER_128, ADC_INTERNAL, ADC_AVG_SAMPLES, NUM_APINS, adcPins);
@@ -628,7 +628,7 @@ const __FlashStringHelper *stateText (void) {
  * CLI command for displaying the state and the ADC readings
  */
 int cmdShow (int argc, char **argv) {
-  Cli.xprintf (F("Realtime data:\r\n"));
+  Cli.xprintf (F("Real-time readings:\r\n"));
   Cli.xprintf (F("  State   = "));
   Cli.xputs   (stateText ());
   Cli.xprintf (F("  MOSFET  = %u\r\n"), G.mosfet);
@@ -642,14 +642,15 @@ int cmdShow (int argc, char **argv) {
 
 
 /*
- * CLI command for displaying the calibration data
+ * CLI command for displaying the system configuration: calibration data and settings
  */
 int cmdRom (int argc, char **argv) {
-  Cli.xprintf (F("Calibration data:\r\n"));
-  Cli.xprintf (F("  I_dry     = %u\r\n"), Nvm.iDry);
-  Cli.xprintf (F("  I_pump    = %u\r\n"), Nvm.iPump);
-  Cli.xprintf (F("  I_thr_dry = %u\r\n"), G.iThrDry);
-  Cli.xprintf (F("  I_frost   = %u\r\n"), Nvm.iFrost);
+  Cli.xprintf (F("System configuration:\r\n"));
+  Cli.xprintf (F("  I_dry       = %u\r\n"), Nvm.iDry);
+  Cli.xprintf (F("  I_pump      = %u\r\n"), Nvm.iPump);
+  Cli.xprintf (F("  I_thr_dry   = %u\r\n"), G.iThrDry);
+  Cli.xprintf (F("  I_frost     = %u\r\n"), Nvm.iFrost);
+  Cli.xprintf (F("  Trace level = %u\r\n"), Nvm.traceLevel);
   printVersion (2);
   Serial.println ("");
   return 0;
@@ -657,37 +658,39 @@ int cmdRom (int argc, char **argv) {
 
 
 /*
- * Set an NVM value
+ * CLI command for printing all NVM values, or for printing or setting one of them
  */
 int cmdSetNvm (int argc, char **argv) {
-  uint16_t idx;
-  uint16_t val;
-  uint16_t *ptr = (uint16_t *)&Nvm;
-  if (argc == 3) {
-    idx = atoi(argv[1]);
-    val = atoi(argv[2]);
+  const uint16_t count = sizeof (Nvm) / sizeof (Nvm.iDry);
+  uint16_t *ptr  = (uint16_t *)&Nvm;
+  uint16_t first = 0;
+  uint16_t last  = count - 1;
+  if (argc > 1) {
+    first = last = atoi (argv[1]);
+    if (first >= count) return 1;
   }
-  else {
-    return 1;
+  if (argc > 2) ptr[first] = atoi (argv[2]);
+  for (uint16_t idx = first; idx <= last; idx++) {
+    Cli.xprintf (F("Nvm[%u] = %u\r\n"), idx, ptr[idx]);
   }
-  if (idx >= sizeof (Nvm) / sizeof (Nvm.iDry)) return 1;
-  ptr[idx] = val;
-  Cli.xprintf (F("Nvm[%u] = %u\r\n"), idx, ptr[idx]);
   Serial.println ("");
-  nvmWrite ();
+  // Only after setting a value: validating the calibration data could end a running calibration
+  if (argc > 2) nvmWrite ();
   return 0;
 }
 
 
 /*
- * CLI command for setting the frost protection threshold, an invalid value selects the default
+ * CLI command for printing or setting the frost protection threshold, an invalid value
+ * selects the default
  */
 int cmdSetFrost (int argc, char **argv) {
-  if (argc != 2) return 1;
-  Nvm.iFrost = atoi (argv[1]);
-  if (Nvm.iFrost < ADC_I_FROST_MIN || Nvm.iFrost > ADC_I_FROST_MAX) Nvm.iFrost = ADC_I_FROST_DEFAULT;
-  // Not nvmWrite (): validating the calibration data here could end a running calibration
-  eepromWrite (0x0, (uint8_t*)&Nvm, sizeof (Nvm));
+  if (argc > 1) {
+    Nvm.iFrost = atoi (argv[1]);
+    if (Nvm.iFrost < ADC_I_FROST_MIN || Nvm.iFrost > ADC_I_FROST_MAX) Nvm.iFrost = ADC_I_FROST_DEFAULT;
+    // Not nvmWrite (): validating the calibration data here could end a running calibration
+    eepromWrite (0x0, (uint8_t*)&Nvm, sizeof (Nvm));
+  }
   Cli.xprintf (F("I_frost = %u\r\n"), Nvm.iFrost);
   Serial.println ("");
   return 0;

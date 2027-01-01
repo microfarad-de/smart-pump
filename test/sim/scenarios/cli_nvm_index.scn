@@ -16,6 +16,12 @@ expect no-serial Nvm[
 send n 32768 1234                       # address wraps around to index 0
 run 200ms
 expect no-serial Nvm[
+send n 4                                # printing only
+run 200ms
+expect no-serial Nvm[
+send n -1
+run 200ms
+expect no-serial Nvm[
 
 expect config I_dry 200
 expect config I_pump 600
