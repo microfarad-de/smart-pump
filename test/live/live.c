@@ -2,9 +2,9 @@
  * Smart Water Pump interactive simulator: terminal user interface
  *
  * Runs the unmodified firmware on the simulated board of the system tests in step with
- * real time. The pump, its current shunt and the level probe are the Wokwi chip
- * wokwi/pump.chip.c. The terminal shows the LEDs and buttons at the top and the serial
- * monitor below. See test/README.md for the operation.
+ * real time, with a model of the pump and the level probe (pump.c). The terminal shows the
+ * LEDs and buttons at the top and the serial monitor below. See test/README.md for the
+ * operation.
  *
  * Usage: pump-live <firmware.elf> [<EEPROM file>]
  *
@@ -31,7 +31,7 @@
 #include <time.h>
 #include <unistd.h>
 #include "../sim/sim.h"
-#include "chip.h"
+#include "pump.h"
 
 #define FRAME_MS        33     // Time between two screen updates
 #define CLICK_MS        150    // Length of a button press from the keyboard in simulated ms, longer than the debouncing
@@ -61,16 +61,15 @@ enum { BTN_SW1, BTN_DRY, BTN_FROST, BTN_FULL, BTN_RESET, BTN_SPEED, BTN_COUNT };
 static const struct {
   const char *label;
   const char *key;    // shown below the button
-  const char *chip;   // pin of the pump chip, NULL: none
-  const char *led;    // LED pin of the pump chip
-  const char *color;  // color of the LED
+  const char *color;  // color of the LED, NULL: button without a condition
+  int condition;      // condition that the button turns on and off, see pump.h
 } buttons[BTN_COUNT] = {
-  { "SW1",       "^S", NULL,    NULL,        NULL },
-  { "Dry run",   "^D", "DRY",   "DRY_LED",   YELLOW },
-  { "Frost",     "^F", "FROST", "FROST_LED", BLUE },
-  { "Tank full", "^T", "FULL",  "FULL_LED",  GREEN },
-  { "Reset",     "^R", NULL,    NULL,        NULL },
-  { "Speed",     "^X", NULL,    NULL,        NULL },
+  { "SW1",       "^S", NULL,   0 },
+  { "Dry run",   "^D", YELLOW, PUMP_DRY },
+  { "Frost",     "^F", BLUE,   PUMP_FROST },
+  { "Tank full", "^T", GREEN,  PUMP_FULL },
+  { "Reset",     "^R", NULL,   0 },
+  { "Speed",     "^X", NULL,   0 },
 };
 static int buttonCol[BTN_COUNT], buttonWidth[BTN_COUNT];  // position on the screen, counted from 1
 
@@ -275,12 +274,9 @@ static void buttonEvent (int b, int down) {
     swUpdate ();
     return;
   }
-  if (buttons[b].chip) {
-    chip_button (buttons[b].chip, down);
-    return;
-  }
   if (!down) return;
-  if (b == BTN_RESET) {
+  if (buttons[b].color) pump_toggle (buttons[b].condition);
+  else if (b == BTN_RESET) {
     logUpdate ();
     logMessage ("[reset]");
     board_reboot ();
@@ -494,10 +490,10 @@ static void drawButtons (void) {
     if (b == BTN_SPEED) snprintf (label, sizeof label, "Speed x%d", speeds[speed]);
     else                snprintf (label, sizeof label, "%s", buttons[b].label);
     buttonCol[b]   = col;
-    buttonWidth[b] = (int)strlen (label) + 4 + (buttons[b].led ? 2 : 0);
-    add (row, "%s[ %s%s", held ? INVERSE : "", label, buttons[b].led ? " " : "");
-    if (buttons[b].led) {
-      addLed (row, chip_out (buttons[b].led), buttons[b].color);
+    buttonWidth[b] = (int)strlen (label) + 4 + (buttons[b].color ? 2 : 0);
+    add (row, "%s[ %s%s", held ? INVERSE : "", label, buttons[b].color ? " " : "");
+    if (buttons[b].color) {
+      addLed (row, pump_condition (buttons[b].condition), buttons[b].color);
       if (held) add (row, INVERSE);
     }
     add (row, " ]" RESET " ");
@@ -570,7 +566,7 @@ static uint64_t wallMs (void) {
 static int simulate (uint64_t ms) {
   uint64_t start = wallMs ();
   while (ms--) {
-    if (chip_run_until (board_cycle () + SIM_FREQUENCY / 1000)) return -1;
+    if (pump_run_until (board_cycle () + SIM_FREQUENCY / 1000)) return -1;
     if (swClickEnd && board_ms () >= swClickEnd) {
       swClickEnd = 0;
       swUpdate ();
@@ -597,7 +593,7 @@ int main (int argc, char **argv) {
   avr_global_logger_set (quietLogger);
   if (board_init (argv[1])) return 2;
   eepromLoad ();
-  chip_start ();
+  pump_init ();
   varG = board_symbol ("G");
   if (termBegin ()) return 2;
 

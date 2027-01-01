@@ -40,7 +40,7 @@ SCENARIOS    ?= $(sort $(wildcard sim/scenarios/*.scn))
 ISSUE_SCENARIOS ?= $(sort $(wildcard sim/scenarios/issues/*.scn))
 SIM_RUN       = ./$(SIM_BIN) $(if $(VERBOSE),-v) $(if $(JOBS),-j $(JOBS)) $(FIRMWARE_ELF)
 
-LIVE_SRCS    := live/live.c live/chip.c sim/board.c $(BUILD)/pump.chip.c
+LIVE_SRCS    := live/live.c live/pump.c sim/board.c
 LIVE_BIN     := $(BUILD)/pump-live
 EEPROM       ?= $(BUILD)/eeprom.bin
 
@@ -73,19 +73,15 @@ $(SIMAVR_LIB): $(SIMAVR_DEPS) | $(BUILD)
 $(SIM_BIN): $(SIM_SRCS) sim/sim.h $(SIMAVR_LIB)
 	$(CC) $(SIM_CFLAGS) -o $@ $(SIM_SRCS) $(SIMAVR_LIB) $(SIM_LDFLAGS)
 
-# interactive simulator; the Wokwi chip is copied so that it includes live/wokwi-api.h
-# and not the one for WebAssembly, which wokwi-cli downloads next to it
+# interactive simulator and the test of its user interface
 live: $(LIVE_BIN) $(FIRMWARE_ELF)
 	@./$(LIVE_BIN) $(FIRMWARE_ELF) $(EEPROM)
 
 live-test: $(LIVE_BIN) $(FIRMWARE_ELF)
 	python3 live/test_live.py $(LIVE_BIN) $(FIRMWARE_ELF)
 
-$(BUILD)/pump.chip.c: ../wokwi/pump.chip.c | $(BUILD)
-	cp $< $@
-
 $(LIVE_BIN): $(LIVE_SRCS) $(wildcard live/*.h) sim/sim.h $(SIMAVR_LIB)
-	$(CC) $(SIM_CFLAGS) -Ilive -o $@ $(LIVE_SRCS) $(SIMAVR_LIB) $(SIM_LDFLAGS)
+	$(CC) $(SIM_CFLAGS) -o $@ $(LIVE_SRCS) $(SIMAVR_LIB) $(SIM_LDFLAGS)
 
 $(BUILD):
 	mkdir -p $@

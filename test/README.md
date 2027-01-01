@@ -62,7 +62,7 @@ FAIL  calibration_timeout.scn (simulated 1516 s in 8.7 s)
 |---|---|---|
 | SW1 | Ctrl-S | push button of the controller, short press |
 | | Ctrl-L | holds SW1 until the key is pressed again; the panel shows the time |
-| Dry run, Frost, Tank full | Ctrl-D, Ctrl-F, Ctrl-T | turn the condition on or off, as in the [Wokwi model](../wokwi/README.md); Dry run and Frost turn each other off |
+| Dry run, Frost, Tank full | Ctrl-D, Ctrl-F, Ctrl-T | turn the condition on or off: the pump runs dry (0.6 A), the pump is stalled, the tank is full. They can also be set before the pump is started. Dry run and Frost turn each other off |
 | Reset | Ctrl-R | restarts the controller, the EEPROM is kept |
 | Speed | Ctrl-X | real time, 10 or 100 times faster |
 | | Ctrl-C | quit |
@@ -71,9 +71,11 @@ FAIL  calibration_timeout.scn (simulated 1516 s in 8.7 s)
 - Everything else that is typed goes to the serial port with Enter (`h` lists the commands). Up and down recall earlier commands, page up and down or the mouse wheel scroll the serial monitor.
 - The EEPROM is saved in `test/build/eeprom.bin`, so the calibration and the trace log survive a restart. Delete the file to start with a blank EEPROM, or use another one with `make sim EEPROM=<file>` (path relative to `test/`). The first start needs a calibration: hold SW1 for 5 s, hold it for 1 s, turn on Dry run, hold SW1 for 1 s, turn off Dry run.
 
-Files: `live/live.c` (user interface), `live/chip.c` (runs the Wokwi chip `wokwi/pump.chip.c`, which simulates the pump, the shunt and the level probe) and `sim/board.c` (shared with the tests).
+Files: `live/live.c` (user interface), `live/pump.c` (model of the pump, the shunt and the level probe) and `sim/board.c` (shared with the tests).
 
-`make -C test live-test` tests the user interface (~25 s, not part of `make test`): `live/test_live.py` operates the simulator in a pseudo terminal with the mouse and the keyboard and checks the screen. It needs Python 3.9 or later, no packages. Run it after changing `live/` or `wokwi/pump.chip.c`.
+The level voltage is calculated from the circuit in the [schematic](../doc/schematic.png): the probe pulse (D8) through the voltage divider R1/R2, and C3 in series with the resistance of the probe. With a dry probe `L_adc_h` is about 950 and `L_adc_l` about 35. With the probe in water, C3 cannot follow the pulse, so both are close to the middle (about 540 and 440) and their difference `L_adc` is small. The resistance of the probe in water (`PROBE_FULL`, 10 kohm) is an assumption, the one of the dry probe is chosen for the 920 counts measured on the real board.
+
+`make -C test live-test` tests the user interface (~25 s, not part of `make test`): `live/test_live.py` operates the simulator in a pseudo terminal with the mouse and the keyboard and checks the screen. It needs Python 3.9 or later, no packages. Run it after changing `live/` or `sim/board.c`.
 
 ## Scenarios
 
