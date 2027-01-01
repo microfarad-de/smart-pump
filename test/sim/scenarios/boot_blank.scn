@@ -4,7 +4,7 @@
 
 run until serial S M A R T  P U M P max 1s
 run until serial 'h' for help max 1s
-expect serial V 3.
+expect serial V 4.
 run 2s
 mark
 expect state error

@@ -37,7 +37,7 @@ level 300
 run 2s
 expect state standby
 run 1min
-level 920
+level 860
 run until pump on max 1500ms
 run 5500ms
 level 300
@@ -46,7 +46,7 @@ expect state standby
 send t
 run 200ms
 expect serial STANDBY L=300
-expect serial PUMP top-up
+expect serial "  PUMP L=860"
 expect serial I=650
 expect no-serial OFF
 
@@ -57,7 +57,7 @@ expect serial Trace log:
 expect serial   0d 00:01:34  I=650
 expect serial   0d 00:01:40  STANDBY L=300
 expect serial now
-expect no-serial PUMP top-up
+expect no-serial PUMP L=
 expect no-serial Power on
 send t 0
 run 200ms

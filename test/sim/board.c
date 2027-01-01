@@ -440,7 +440,7 @@ static uint8_t *eepromLive (void) {
  * all uint16_t, little endian, no CRC); NULL if unknown. Update it when Nvm changes.
  */
 static uint8_t *nvmField (const char *name) {
-  static const char *fields[] = { "iDry", "iPump", "traceLevel", "reserved0" };
+  static const char *fields[] = { "iDry", "iPump", "traceLevel", "iFrost" };
   uint8_t *ee = eepromLive ();
   for (size_t i = 0; ee && i < sizeof fields / sizeof fields[0]; i++) {
     if (!strcmp (fields[i], name)) return ee + 2 * i;

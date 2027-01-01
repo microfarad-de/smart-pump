@@ -26,13 +26,15 @@ expect serial Calibration data:
 expect serial   I_dry     = 200
 expect serial   I_pump    = 600
 expect serial   I_thr_dry = 400
-expect serial   V 3.
+expect serial   I_frost   = 1000
+expect serial   V 4.
 send h
 run 200ms
 expect serial Commands:
 expect serial : Show real time readings
 expect serial : Show the calibration data
 expect serial : Set NVM value (arg: <idx> <value>)
+expect serial : Set frost threshold (arg: <950..1020>)
 expect serial : Print the trace log
 expect serial : Print or set trace level (arg: [0..1])
 expect serial : Help

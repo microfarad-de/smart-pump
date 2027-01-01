@@ -69,6 +69,7 @@ FAIL  calibration_timeout.scn (simulated 1516 s in 8.7 s)
 | `level_pulse.scn` | symmetrical probe pulse in every state |
 | `timeout.scn`, `top_up_timeout.scn` | 10 min maximum pump run time, after a start with the button and out of standby |
 | `frost.scn` | off after 1 s at 1000 or more, 999 allowed, inrush current ignored, stable off state, standby ends |
+| `frost_threshold.scn` | `f` sets the frost threshold (950 to 1020), applied at once and kept over a power-up; any other value, also in EEPROM, selects 1000; no side effect on a running calibration |
 | `frost_top_up.scn` | the same during a top-up out of standby; repeated short current peaks do not add up |
 | `calibration.scn` | the procedure in the main README: hold times, LED patterns, stored values, reboot, new threshold in use |
 | `calibration_invalid.scn` | a difference of 100 or less ends in the error state, 101 is accepted |
@@ -79,7 +80,7 @@ FAIL  calibration_timeout.scn (simulated 1516 s in 8.7 s)
 | `calibration_entry.scn` | calibration started while pumping and in standby; level ignored, frost protection active |
 | `trace_off.scn` | the trace log shows the reason and the pump current of every stop: frost, dry run, button, timeout |
 | `trace_events.scn` | trace log: time stamps, power on, pump on, pump current after 5 s, standby, top-up; kept over a power loss; `t <n>` prints the latest messages |
-| `trace_calibration.scn`, `trace_error.scn` | trace log: calibration started, completed, aborted; error state |
+| `trace_calibration.scn`, `trace_error.scn` | trace log: calibration started, both stored currents, completed, aborted; error state |
 | `trace_timing.scn` | the pump is switched off before the log is written; nothing is written without an event |
 | `trace_level.scn` | `tl` disables and enables the trace log, stored in EEPROM; invalid levels select the default; no side effect on the error state or a running calibration |
 | `trace_overflow.scn` | a full log overwrites its oldest messages and leaves the calibration data untouched |
@@ -101,7 +102,7 @@ There are no open issue scenarios at the moment: the five found in version 3.5.0
 
 ### Validation
 
-The scenarios were validated with 82 planted firmware bugs (timings, `millis ()` rollover, trace log, thresholds and comparisons, state transitions, LED patterns, EEPROM, pin configuration, watchdog, sleep, libraries): all are caught. Line coverage of `smart-pump.ino`: everything except the `default:` branch of the state machine, which cannot be reached.
+The scenarios were validated with 99 planted firmware bugs (timings, `millis ()` rollover, trace log, thresholds and comparisons, state transitions, LED patterns, EEPROM, pin configuration, watchdog, sleep, libraries): all are caught. Line coverage of `smart-pump.ino`: everything except the `default:` branch of the state machine, which cannot be reached.
 
 ## Simulated hardware
 
@@ -132,7 +133,7 @@ Drive the simulation:
 | `level <high> [<low>]` | level probe in ADC counts with the pulse high / low; the firmware uses the difference (above 700: not full) |
 | `send <text>` | send a command line |
 | `mark` | later `serial`, `pump-starts`, `eeprom-writes` and `sleep` checks look only at what happens from now on |
-| `nvm <field> <value>` | patch `iDry`, `iPump`, `traceLevel` or `reserved0` in EEPROM; read by the firmware at boot, so use it before the first `run` or before a `reboot` |
+| `nvm <field> <value>` | patch `iDry`, `iPump`, `traceLevel` or `iFrost` in EEPROM; read by the firmware at boot, so use it before the first `run` or before a `reboot` |
 | `reboot` | power-on reset, EEPROM kept |
 | `rollover <duration>` | `millis ()` rolls over to 0 after this time. The jump of the counter ends every running time limit: use it in the off state with the button released |
 | `print [serial]` | print the outputs (and the serial output); debugging, no check |

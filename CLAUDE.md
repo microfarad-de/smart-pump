@@ -31,6 +31,7 @@ Controller for a caravan's 12 V water pump: stops when the pump runs dry or the 
 - `Button.falling ()` consumes the event: only the first caller in a pass sees it. The release after a long press gives no `falling ()` event.
 - One ADC averaging run takes ~65 ms (2 inputs, 16 samples, 2 passes each) and clocks the probe pulse. The level signal is the difference between the readings with the pulse high and low; it rises as the water level falls.
 - `iDry`/`iPump` are raw ADC counts against the 1.1 V reference, valid if `iDry` is more than 100 below `iPump`.
+- `Nvm.iFrost` (frost threshold, command `f`) is limited to 950..1020. Keep the lower limit above any tank level reading (up to about 920): versions before 3.6.0 could store one at this EEPROM address.
 - 16 bit unsigned arithmetic wraps on the AVR: check differences of ADC values.
 - `Nvm` is stored raw in EEPROM at address 0 without a CRC. Changing its layout invalidates the calibration; update `nvmField ()` in `test/sim/board.c` with it.
 - Trace log: EEPROM address 64 to 867 (`TRACE_EEPROM_ADDR`, 200 messages), 1 s time stamps. Messages are stored as numbers: add new ones at the end of `TraceMsg_e` and `traceMsgList` only.

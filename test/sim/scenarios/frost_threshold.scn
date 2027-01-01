@@ -1,0 +1,116 @@
+# Frost protection threshold (command f): 950..1020, stored in EEPROM, shown by r. Any other
+# value selects the default of 1000, also one found in EEPROM: older versions stored a tank
+# level there. frost.scn checks the default threshold.
+
+nvm iPump 600                           # calibrated: dry run threshold (600 + 200) / 2 = 400
+nvm iDry 200
+run 1s
+expect config I_frost 1000              # blank EEPROM
+expect nvm iFrost 65535                 # not written
+
+# Applied at once to the running pump, both directions
+current 1010
+send f 1020
+run 200ms
+expect serial I_frost = 1020
+expect nvm iFrost 1020
+expect config I_frost 1020
+expect nvm iDry 200
+expect nvm iPump 600
+press 100ms
+run 10s
+expect pump on
+current 1019
+run 5s
+expect status I_adc 1019
+expect pump on
+current 1020
+run until pump off max 1500ms
+expect state off
+
+current 949
+send f 950
+run 200ms
+expect serial I_frost = 950
+expect nvm iFrost 950
+press 100ms
+run 5s
+expect pump on
+current 950
+run 900ms
+expect pump on
+run until pump off max 400ms
+expect state off
+
+# Kept over a power-up, the trace level is not changed
+send tl 0
+run 200ms
+send f 1015
+run 200ms
+expect nvm traceLevel 0
+send tl 1
+run 200ms
+expect nvm iFrost 1015
+reboot
+run 1s
+expect config I_frost 1015
+current 1014
+press 100ms
+run 5s
+expect pump on
+current 1015
+run until pump off max 1500ms
+
+# Invalid values select the default, a missing value changes nothing
+send f
+run 200ms
+expect no-serial I_frost
+expect nvm iFrost 1015
+send f 949
+run 200ms
+expect serial I_frost = 1000
+expect nvm iFrost 1000
+send f 1015
+run 200ms
+send f 1021
+run 200ms
+expect serial I_frost = 1000
+send f 1015
+run 200ms
+send f -1
+run 200ms
+expect serial I_frost = 1000
+expect config I_frost 1000
+
+# Tank level of an older version in EEPROM: the pump runs
+nvm iFrost 920
+reboot
+run 1s
+expect config I_frost 1000
+current 999
+press 100ms
+run 5s
+expect pump on
+press 100ms
+run 1s
+expect state off
+nvm iFrost 1021
+reboot
+run 1s
+expect config I_frost 1000
+
+# Setting the threshold does not end a running calibration without valid calibration data
+nvm iPump 65535
+nvm iDry 65535
+current 600
+reboot
+run 1s
+expect state error
+press 5500ms
+run 1s
+expect state cal-pump
+send f 1010
+run 200ms
+expect state cal-pump
+expect pump on
+expect nvm iFrost 1010

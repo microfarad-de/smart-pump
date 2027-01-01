@@ -33,12 +33,12 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  *
- * Version: 3.6.0
- * Date:    December 31, 2026
+ * Version: 4.0.0
+ * Date:    January 01, 2027
  */
 
-#define VERSION_MAJOR 3  // Major version
-#define VERSION_MINOR 6  // Minor version
+#define VERSION_MAJOR 4  // Major version
+#define VERSION_MINOR 0  // Minor version
 #define VERSION_MAINT 0  // Maintenance version
 
 
@@ -72,7 +72,9 @@
 //#define SIM                          // Simulator build
 #define SERIAL_BAUD            115200  // Serial communication baud rate
 #define ADC_AVG_SAMPLES            16  // Number of ADC samples to be averaged
-#define ADC_I_FROST_THR          1000  // ADC current reading threshold for triggering frost protection
+#define ADC_I_FROST_DEFAULT      1000  // Default ADC current reading threshold for triggering frost protection
+#define ADC_I_FROST_MIN           950  // Lowest frost threshold, above any tank level: older versions stored one in Nvm.iFrost
+#define ADC_I_FROST_MAX          1020  // Highest frost threshold, a stalled pump must still reach it (ADC maximum: 1023)
 #define ADC_LEVEL_HIGH_THR        700  // ADC reading threshold for detecting a full onboard tank (dry: 920)
 #define ADC_LEVEL_LOW_THR         700  // ADC reading threshold for detecting a non-full onboard tank (dry: 860 plugged / 830 unplugged)
 #define DEBOUNCE_SAMPLES           20  // Button debouncing level (number of samples, one every 2 ms)
@@ -106,6 +108,8 @@ enum TraceMsg_e {
   TRC_CAL,
   TRC_OFF_CAL,
   TRC_ERROR,
+  TRC_CAL_PUMP,
+  TRC_CAL_DRY,
   TRC_COUNT
 };
 
@@ -119,7 +123,7 @@ enum TraceMsg_e {
 const char *traceMsgList[] = {
   "Power on",
   "PUMP button",
-  "PUMP top-up",
+  "PUMP L=%u",
   "I=%u",
   "STANDBY L=%u",
   "OFF button I=%u",
@@ -127,8 +131,10 @@ const char *traceMsgList[] = {
   "OFF frost I=%u",
   "OFF timeout I=%u",
   "CAL",
-  "OFF cal done I=%u",
-  "ERROR cal invalid"
+  "OFF cal done",
+  "ERROR cal invalid",
+  "CAL pump I=%u",
+  "CAL dry I=%u"
 };
 static_assert (sizeof (traceMsgList) / sizeof (traceMsgList[0]) == TRC_COUNT, "traceMsgList does not match TraceMsg_e");
 
@@ -175,7 +181,7 @@ struct {
   uint16_t iPump;        // ADC reading for regular pumping operation
                          // Note: iDry < iPump
   uint16_t traceLevel;   // Trace level, 0: trace log disabled
-  uint16_t reserved[1];  // Reserved for future use
+  uint16_t iFrost;       // ADC reading threshold for triggering frost protection
 } Nvm;
 static_assert (sizeof (Nvm) <= TRACE_EEPROM_ADDR, "Nvm overlaps with the trace log");
 
@@ -213,6 +219,7 @@ void    mosfetOn    (void);
 int     cmdShow     (int argc, char **argv);
 int     cmdRom      (int argc, char **argv);
 int     cmdSetNvm   (int argc, char **argv);
+int     cmdSetFrost (int argc, char **argv);
 int     cmdTrace    (int argc, char **argv);
 int     cmdTraceLvl (int argc, char **argv);
 void    printVersion (uint8_t indent);
@@ -259,6 +266,7 @@ void setup () {
   Cli.newCmd     ("."   , ""                                         , cmdShow);
   Cli.newCmd     ("r"   , "Show the calibration data"                , cmdRom);
   Cli.newCmd     ("n"   , "Set NVM value (arg: <idx> <value>)"       , cmdSetNvm);
+  Cli.newCmd     ("f"   , "Set frost threshold (arg: <950..1020>)"   , cmdSetFrost);
   Cli.newCmd     ("t"   , "Print the trace log (arg: [<latest n>])"  , cmdTrace);
   Cli.newCmd     ("tl"  , "Print or set trace level (arg: [0..1])"   , cmdTraceLvl);
 
@@ -326,10 +334,10 @@ void loop () {
     G.levelAdcVal = G.levelAdcValH > G.levelAdcValL ? G.levelAdcValH - G.levelAdcValL : 0;
   }
 
-  // If iAdcVal exceeds ADC_I_FROST_THR for MEAS_DURATION,
+  // If iAdcVal reaches Nvm.iFrost for MEAS_DURATION,
   // then turn off the pump. If this ends a calibration, then
   // validate the calibration data.
-  if (G.iAdcVal < ADC_I_FROST_THR) {
+  if (G.iAdcVal < Nvm.iFrost) {
     frostTs = ts;
   }
   else if (ts - frostTs > MEAS_DURATION && G.state > G.OFF) {
@@ -395,7 +403,7 @@ void loop () {
     case G.PUMP_E:
       mosfetOn ();
       Led.turnOn ();
-      TRACE (1, standby ? TRC_PUMP_TOP_UP : TRC_PUMP_BUTTON);
+      TRACE (1, standby ? TRC_PUMP_TOP_UP : TRC_PUMP_BUTTON, G.levelAdcVal);
       dryMeasTs   = ts;
       levelMeasTs = ts;
       pumpTs      = ts;
@@ -447,6 +455,7 @@ void loop () {
         Led.blink (-1, 250, 250);
         calTs = ts;
         nvmWrite ();
+        TRACE (1, TRC_CAL_PUMP, Nvm.iPump);
         G.state = G.CAL_I_DRY;
       }
       break;
@@ -455,8 +464,10 @@ void loop () {
     case G.CAL_I_DRY:
       if (Button.longPress (APPLY_PRESS_DURATION)) {
         Nvm.iDry = G.iAdcVal;
+        mosfetOff ();  // Before writing to EEPROM, which would delay the stop
         goOff (TRC_OFF_CAL);
         nvmWrite ();
+        TRACE (1, TRC_CAL_DRY, Nvm.iDry);
       }
       break;
 
@@ -562,6 +573,7 @@ void nvmValidate (void) {
   if (Nvm.iPump < 100 || Nvm.iDry >= Nvm.iPump - 100) G.state = G.ERROR_E;
   G.iThrDry  = (Nvm.iDry + Nvm.iPump) / 2;
   if (Nvm.traceLevel > TRACE_LEVEL_MAX) Nvm.traceLevel = TRACE_LEVEL_DEFAULT;
+  if (Nvm.iFrost < ADC_I_FROST_MIN || Nvm.iFrost > ADC_I_FROST_MAX) Nvm.iFrost = ADC_I_FROST_DEFAULT;
 }
 
 
@@ -607,6 +619,7 @@ int cmdRom (int argc, char **argv) {
   Cli.xprintf ("  I_dry     = %u\r\n", Nvm.iDry);
   Cli.xprintf ("  I_pump    = %u\r\n", Nvm.iPump);
   Cli.xprintf ("  I_thr_dry = %u\r\n", G.iThrDry);
+  Cli.xprintf ("  I_frost   = %u\r\n", Nvm.iFrost);
   printVersion (2);
   Serial.println ("");
   return 0;
@@ -632,6 +645,21 @@ int cmdSetNvm (int argc, char **argv) {
   Cli.xprintf ("Nvm[%u] = %u\r\n", idx, ptr[idx]);
   Serial.println ("");
   nvmWrite ();
+  return 0;
+}
+
+
+/*
+ * CLI command for setting the frost protection threshold, an invalid value selects the default
+ */
+int cmdSetFrost (int argc, char **argv) {
+  if (argc != 2) return 1;
+  Nvm.iFrost = atoi (argv[1]);
+  if (Nvm.iFrost < ADC_I_FROST_MIN || Nvm.iFrost > ADC_I_FROST_MAX) Nvm.iFrost = ADC_I_FROST_DEFAULT;
+  // Not nvmWrite (): validating the calibration data here could end a running calibration
+  eepromWrite (0x0, (uint8_t*)&Nvm, sizeof (Nvm));
+  Cli.xprintf ("I_frost = %u\r\n", Nvm.iFrost);
+  Serial.println ("");
   return 0;
 }
 

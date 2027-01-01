@@ -68,6 +68,23 @@ expect pump off
 expect eeprom-writes 3 6
 expect eeprom-writes-pumping 0
 
+# Calibration completed: the pump is off before the current is stored and logged
+press 5500ms
+run 1s
+press 1200ms
+run 1s
+expect state cal-dry
+current 210
+run 1s
+mark
+press 1200ms
+run 300ms
+expect state off
+expect nvm iDry 210
+expect eeprom-writes 7 14
+expect eeprom-writes-pumping 0
+current 600
+
 # Timeout
 level 920
 press 100ms

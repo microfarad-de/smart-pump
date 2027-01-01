@@ -17,10 +17,24 @@ expect serial Nvm[1] = 700
 expect nvm iPump 700
 expect config I_thr_dry 500
 expect state off
-send n 3 55                             # last field of the struct
+send n 3 990                            # last field of the struct
 run 200ms
-expect serial Nvm[3] = 55
-expect nvm reserved0 55
+expect serial Nvm[3] = 990
+expect nvm iFrost 990
+expect config I_frost 990
+send n 3 55                             # invalid frost threshold: the default is used
+run 200ms
+expect config I_frost 1000
+send n 2 0                              # trace level
+run 200ms
+expect serial Nvm[2] = 0
+expect nvm traceLevel 0
+send tl
+run 200ms
+expect serial Trace level = 0
+send n 2 1
+run 200ms
+expect nvm traceLevel 1
 expect nvm iDry 300
 expect nvm iPump 700
 

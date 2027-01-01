@@ -12,19 +12,32 @@ expect no-serial OFF
 current 610
 press 5500ms
 run 1s
+send t
+run 200ms
+expect serial "  CAL"
+expect no-serial CAL pump
 press 1200ms
 run 1s
+expect state cal-dry
+send t 1
+run 200ms
+expect serial "  CAL pump I=610"
 current 210
 run 1s
 press 1200ms
 run 500ms
 expect state off
+expect nvm iPump 610
+expect nvm iDry 210
 send t
 run 200ms
-expect serial "  CAL"
-expect serial OFF cal done I=210
+expect serial "  CAL pump I=610"
+expect serial "  CAL dry I=210"
 expect no-serial OFF button
 expect no-serial PUMP
+send t 1
+run 200ms
+expect serial "  OFF cal done"          # logged last
 
 # Aborted with the button
 current 620
@@ -72,7 +85,9 @@ run 1s
 press 1200ms
 run 500ms
 expect state error
-send t 2
+send t 4
 run 200ms
-expect serial OFF cal done I=290
+expect serial "  CAL pump I=300"
+expect serial "  CAL dry I=290"
+expect serial OFF cal done
 expect serial ERROR cal invalid
