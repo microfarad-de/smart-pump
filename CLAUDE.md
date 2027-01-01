@@ -34,12 +34,12 @@ Controller for a caravan's 12 V water pump: stops when the pump runs dry or the 
 - `Nvm.iFrost` (frost threshold, command `f`) is limited to 950..1020. Keep the lower limit above any tank level reading (up to about 920): versions before 3.6.0 could store one at this EEPROM address.
 - 16 bit unsigned arithmetic wraps on the AVR: check differences of ADC values.
 - `Nvm` is stored raw in EEPROM at address 0 without a CRC. Changing its layout invalidates the calibration; update `nvmField ()` in `test/sim/board.c` with it.
-- Trace log: EEPROM address 64 to 867 (`TRACE_EEPROM_ADDR`, 200 messages), 1 s time stamps. Messages are stored as numbers: add new ones at the end of `TraceMsg_e` and `traceMsgList` only.
+- Trace log: EEPROM address 64 to 867 (`TRACE_EEPROM_ADDR`, 200 messages), 1 s time stamps. Messages are stored as numbers: add new ones at the end of `TraceMsg_e` only, and their text to `traceMsgText ()` (a missing text is a compiler error).
 - Log with the macro `TRACE (level, message[, value])`, not with `Trace.log ()`: it checks the trace level (`Nvm.traceLevel`, command `tl`; 0: disabled, 1: default). Raise `TRACE_LEVEL_MAX` when adding messages with a higher level.
 - `nvmWrite ()` also validates the calibration and can lead to the error state, even during a calibration. For other settings write `Nvm` with `eepromWrite ()` (see `cmdTraceLvl`).
 - Go to the off state with `goOff (reason)`, not by assigning `OFF_E`, so that the log shows the reason. Writing a message blocks for 14 to 24 ms: log a stop only after `mosfetOff ()` (`trace_timing.scn` checks this).
 - No pin is left uninitialized: unused pins are `INPUT_PULLUP` (set at the start of `setup ()`), the analog inputs A2/A3 have no pull-up; `pins.scn` checks every pin.
-- Use `F("...")` for strings, no `String`, no heap, avoid `float`.
+- Use `F("...")` for strings, also in `Cli.newCmd ()` and `Cli.xprintf ()` (not for command names and `%s` arguments), no `String`, no heap, avoid `float`.
 - Every function has a comment header (`/* ... */`) directly above its definition. Keep the column alignment of the function declarations block.
 
 ## Docs

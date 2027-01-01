@@ -114,28 +114,35 @@ enum TraceMsg_e {
 
 
 /*
- * Trace message texts, in the order of TraceMsg_e
+ * Return the text of a trace message
  * Kept short to speed up printing, see README.md for the description
  * Capitals: the state that has been entered
  * I: pump current, L: tank level (ADC reading values)
+ * No default label, so that a message without a text is a compiler error (requires -Wall)
  */
-const char *traceMsgList[] = {
-  "Power on",
-  "PUMP button",
-  "PUMP L=%u",
-  "I=%u",
-  "STANDBY L=%u",
-  "OFF button I=%u",
-  "OFF dry I=%u",
-  "OFF frost I=%u",
-  "OFF timeout I=%u",
-  "CAL",
-  "OFF cal done",
-  "ERROR cal invalid",
-  "CAL pump I=%u",
-  "CAL dry I=%u"
-};
-static_assert (sizeof (traceMsgList) / sizeof (traceMsgList[0]) == TRC_COUNT, "traceMsgList does not match TraceMsg_e");
+#pragma GCC diagnostic push
+#pragma GCC diagnostic error "-Wswitch"
+const __FlashStringHelper *traceMsgText (uint8_t message) {
+  switch ((TraceMsg_e)message) {
+    case TRC_POWER_ON:    return F("Power on");
+    case TRC_PUMP_BUTTON: return F("PUMP button");
+    case TRC_PUMP_TOP_UP: return F("PUMP L=%u");
+    case TRC_CURRENT:     return F("I=%u");
+    case TRC_STANDBY:     return F("STANDBY L=%u");
+    case TRC_OFF_BUTTON:  return F("OFF button I=%u");
+    case TRC_OFF_DRY:     return F("OFF dry I=%u");
+    case TRC_OFF_FROST:   return F("OFF frost I=%u");
+    case TRC_OFF_TIMEOUT: return F("OFF timeout I=%u");
+    case TRC_CAL:         return F("CAL");
+    case TRC_OFF_CAL:     return F("OFF cal done");
+    case TRC_ERROR:       return F("ERROR cal invalid");
+    case TRC_CAL_PUMP:    return F("CAL pump I=%u");
+    case TRC_CAL_DRY:     return F("CAL dry I=%u");
+    case TRC_COUNT:       break;
+  }
+  return nullptr;
+}
+#pragma GCC diagnostic pop
 
 
 /*
@@ -273,7 +280,7 @@ void setup () {
   Adc.initialize (ADC_PRESCALER_128, ADC_INTERNAL, ADC_AVG_SAMPLES, NUM_APINS, adcPins);
   Button.initialize (BUTTON_PIN, LOW, DEBOUNCE_SAMPLES);
   Led.initialize (LED_PIN);
-  Trace.initialize (TRACE_EEPROM_ADDR, TRACE_BUF_SIZE, TRACE_1S, traceMsgList, TRC_COUNT);
+  Trace.initialize (TRACE_EEPROM_ADDR, TRACE_BUF_SIZE, TRACE_1S, traceMsgText);
 
   nvmRead ();
   TRACE (1, TRC_POWER_ON);
