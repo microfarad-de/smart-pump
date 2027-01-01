@@ -112,8 +112,8 @@ The level voltage is calculated from the circuit in the [schematic](../doc/schem
 | `trace_events.scn` | trace log: time stamps, power on, pump on, pump current after 5 s, standby, top-up; kept over a power loss; `t <n>` prints the latest messages |
 | `trace_calibration.scn`, `trace_error.scn` | trace log: calibration started, both stored currents, completed, aborted; error state |
 | `trace_timing.scn` | the pump is switched off before the log is written; nothing is written without an event |
-| `trace_level.scn` | `tl` disables and enables the trace log, stored in EEPROM; invalid levels select the default; no side effect on the error state or a running calibration |
-| `trace_overflow.scn` | a full log overwrites its oldest messages and leaves the calibration data untouched |
+| `trace_level.scn` | `tl` disables the trace log, selects only errors or all events, stored in EEPROM; invalid levels select the default; no side effect on the error state or a running calibration |
+| `trace_overflow.scn` | a full log overwrites its oldest messages and leaves the settings before it and the trace level behind it untouched |
 | `cli.scn` | `s`, `.`, `r`, `h`, unknown command |
 | `cli_nvm.scn` | `n` stores and applies values, prints them without a value to set, an invalid pair stops the pump |
 | `cli_nvm_index.scn` | `n` refuses an index outside 0..3 and changes nothing (regression test for the fixed missing check) |
@@ -163,7 +163,7 @@ Drive the simulation:
 | `level <high> [<low>]` | level probe in ADC counts with the pulse high / low; the firmware uses the difference (above 700: not full) |
 | `send <text>` | send a command line |
 | `mark` | later `serial`, `pump-starts`, `eeprom-writes` and `sleep` checks look only at what happens from now on |
-| `nvm <field> <value>` | patch `iDry`, `iPump`, `traceLevel` or `iFrost` in EEPROM; read by the firmware at boot, so use it before the first `run` or before a `reboot` |
+| `nvm <field> <value>` | patch `iDry`, `iPump`, `iFrost`, `reserved` or `traceLevel` in EEPROM; read by the firmware at boot, so use it before the first `run` or before a `reboot` |
 | `reboot` | power-on reset, EEPROM kept |
 | `rollover <duration>` | `millis ()` rolls over to 0 after this time. The jump of the counter ends every running time limit: use it in the off state with the button released |
 | `print [serial]` | print the outputs (and the serial output); debugging, no check |
@@ -203,5 +203,5 @@ A fix of firmware behaviour gets a scenario (or a changed one) that fails withou
 
 ### Known simulation limits
 
-- The `Nvm` field order and the state names printed by `s` are hard-coded in `sim/board.c` (`nvmField ()`) and `sim/scenario.c` (`states`), the offsets of the first fields of `G` and the `G.state` numbers with their names in `live/live.c`; update them with the firmware.
+- The `Nvm` field order, the address of the trace level and the state names printed by `s` are hard-coded in `sim/board.c` (`nvmField ()`) and `sim/scenario.c` (`states`), the offsets of the first fields of `G` and the `G.state` numbers with their names in `live/live.c`; update them with the firmware.
 - Not covered: the analog side (probe network, shunt filter, supply), the bootloader and upload, an actual watchdog reset (only its configuration is checked).

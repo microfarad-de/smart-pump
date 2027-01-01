@@ -4,6 +4,7 @@
 
 nvm iPump 600                           # calibrated: dry run threshold (600 + 200) / 2 = 400
 nvm iDry 200
+nvm reserved 0
 nvm traceLevel 0
 nvm iFrost 960
 run 1s
@@ -28,6 +29,7 @@ expect config I_pump 600
 expect config I_thr_dry 400
 expect nvm iDry 200
 expect nvm iPump 600
+expect nvm reserved 0
 expect nvm traceLevel 0
 expect nvm iFrost 960
 

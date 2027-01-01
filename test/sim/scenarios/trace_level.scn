@@ -1,14 +1,15 @@
-# Trace level (command tl): 0 disables the trace log, 1 enables it (default, also for an
-# EEPROM without a valid level). It is stored in EEPROM. The stored messages can still be
-# printed while the log is disabled, and the time goes on.
+# Trace level (command tl): 0 disables the trace log, 1 logs only errors, 2 also all other
+# events (default, also for an EEPROM without a valid level), 3 also details. It is stored in
+# EEPROM behind the trace log. The stored messages can still be printed while the log is
+# disabled, and the time goes on.
 
 nvm iPump 600                           # calibrated: dry run threshold (600 + 200) / 2 = 400
 nvm iDry 200
 run 1s
 send tl
 run 100ms
-expect serial Trace level = 1
-expect nvm traceLevel 65535             # only printed, not written
+expect serial Trace level = 2 (INFO)
+expect nvm traceLevel 255              # only printed, not written
 
 # Disabled: no message of a complete pump run, nothing is written
 send tl 0
@@ -19,7 +20,7 @@ expect nvm iDry 200
 expect nvm iPump 600
 send r
 run 100ms
-expect serial "  Trace level = 0"
+expect serial "  Trace level = 0 (OFF)"
 mark
 press 100ms
 run 7s
@@ -54,10 +55,10 @@ run 100ms
 expect serial Trace level = 0
 
 # Enabled again: the next message has the time since power-up
-send tl 1
+send tl 2
 run 100ms
-expect serial Trace level = 1
-expect nvm traceLevel 1
+expect serial Trace level = 2
+expect nvm traceLevel 2
 run 4s
 press 100ms
 run 200ms
@@ -70,23 +71,50 @@ run 500ms
 # Invalid levels select the default
 send tl 0
 run 100ms
-send tl 2
+send tl 4
 run 100ms
-expect serial Trace level = 1
-expect nvm traceLevel 1
+expect serial Trace level = 2
+expect nvm traceLevel 2
 send tl 0
 run 100ms
 send tl -1
 run 100ms
-expect serial Trace level = 1
+expect serial Trace level = 2
+send tl 0
+run 100ms
+send tl 256                             # not reduced to 8 bits, which would be 0
+run 100ms
+expect serial Trace level = 2
+send tl 3
+run 100ms
+expect serial Trace level = 3 (DEBUG)
+expect nvm traceLevel 3
 
-# Without a valid calibration: setting the level neither logs the error again nor ends a
-# running calibration
+# Only errors: a pump run and a power-up are not logged, an invalid calibration is
+send tl 1
+run 100ms
+expect serial Trace level = 1 (ERROR)
+mark
+press 100ms
+run 1s
+expect pump on
+press 100ms
+run 1s
+expect state off
+expect eeprom-writes 0
 nvm iPump 65535
 nvm iDry 65535
 reboot
 run 1s
 expect state error
+send t 2
+run 200ms
+expect serial OFF button
+expect serial ERROR cal invalid
+expect no-serial Power on
+
+# Without a valid calibration: setting the level neither logs the error again nor ends a
+# running calibration
 mark
 send tl 1
 run 200ms
@@ -100,3 +128,11 @@ run 200ms
 expect state cal-pump
 expect pump on
 expect nvm traceLevel 0
+
+# An invalid level in EEPROM
+nvm traceLevel 4
+reboot
+run 1s
+send tl
+run 100ms
+expect serial Trace level = 2

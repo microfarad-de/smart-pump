@@ -1,6 +1,6 @@
 # Frost protection threshold (command f): 950..1020, stored in EEPROM, shown by r. Any other
-# value selects the default of 1000, also one found in EEPROM: older versions stored a tank
-# level there. frost.scn checks the default threshold.
+# value selects the default of 1000, also one found in EEPROM: version 3.0.0 stored the
+# last pump current there. frost.scn checks the default threshold.
 
 nvm iPump 600                           # calibrated: dry run threshold (600 + 200) / 2 = 400
 nvm iDry 200
@@ -48,7 +48,7 @@ run 200ms
 send f 1015
 run 200ms
 expect nvm traceLevel 0
-send tl 1
+send tl 2
 run 200ms
 expect nvm iFrost 1015
 reboot
@@ -85,8 +85,8 @@ run 200ms
 expect serial I_frost = 1000
 expect config I_frost 1000
 
-# Tank level of an older version in EEPROM: the pump runs
-nvm iFrost 920
+# Last pump current of version 3.0.0 in EEPROM: the pump runs
+nvm iFrost 949
 reboot
 run 1s
 expect config I_frost 1000

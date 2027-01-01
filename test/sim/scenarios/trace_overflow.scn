@@ -1,9 +1,10 @@
 # A full trace log (200 entries) overwrites its oldest messages and neither touches the
-# calibration data nor the other settings behind it. Every start and stop takes 2 entries.
+# settings before it (calibration data, frost threshold) nor the trace level behind it. Every
+# start and stop takes 2 entries.
 
 nvm iPump 600                           # calibrated: dry run threshold (600 + 200) / 2 = 400
 nvm iDry 200
-nvm traceLevel 1
+nvm traceLevel 3                        # not the default
 nvm iFrost 960
 run 1s
 send t
@@ -27,5 +28,5 @@ expect no-serial -d
 expect serial now
 expect nvm iDry 200
 expect nvm iPump 600
-expect nvm traceLevel 1
+expect nvm traceLevel 3
 expect nvm iFrost 960

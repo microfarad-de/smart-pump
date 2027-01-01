@@ -471,34 +471,44 @@ uint16_t board_ram16 (int address) {
 
 
 /*
- * Address of a field of the Nvm struct (smart-pump.ino, stored at EEPROM address 0,
- * all uint16_t, little endian, no CRC); NULL if unknown. Update it when Nvm changes.
+ * Address and size of a setting in EEPROM; NULL if unknown. Update it when Nvm or the
+ * trace log changes (smart-pump.ino):
+ * - fields of the Nvm struct at address 0, 2 bytes each, little endian, no CRC
+ * - trace level, 1 byte behind the trace log of the Trace library: start address 64, index
+ *   (2 bytes), 200 messages (4 bytes each), wrap-around count (2 bytes)
  */
-static uint8_t *nvmField (const char *name) {
-  static const char *fields[] = { "iDry", "iPump", "traceLevel", "iFrost" };
+static uint8_t *nvmField (const char *name, int *size) {
+  static const struct { const char *name; int addr; int size; } fields[] = {
+    { "iDry", 0, 2 }, { "iPump", 2, 2 }, { "iFrost", 4, 2 }, { "reserved", 6, 2 },
+    { "traceLevel", 64 + 2 + 200 * 4 + 2, 1 },
+  };
   uint8_t *ee = eepromLive ();
   for (size_t i = 0; ee && i < sizeof fields / sizeof fields[0]; i++) {
-    if (!strcmp (fields[i], name)) return ee + 2 * i;
+    if (strcmp (fields[i].name, name)) continue;
+    *size = fields[i].size;
+    return ee + fields[i].addr;
   }
   return NULL;
 }
 
 
-/* Patch an Nvm field in EEPROM; the firmware reads it at boot only. 0 ok, -1 unknown field */
+/* Patch a setting in EEPROM; the firmware reads it at boot only. 0 ok, -1 unknown name */
 int board_nvm_write (const char *name, uint16_t value) {
-  uint8_t *p = nvmField (name);
+  int size;
+  uint8_t *p = nvmField (name, &size);
   if (!p) return -1;
   p[0] = (uint8_t)value;
-  p[1] = (uint8_t)(value >> 8);
+  if (size == 2) p[1] = (uint8_t)(value >> 8);
   return 0;
 }
 
 
-/* Read an Nvm field from EEPROM. 0 ok, -1 unknown field */
+/* Read a setting from EEPROM. 0 ok, -1 unknown name */
 int board_nvm_read (const char *name, uint16_t *value) {
-  uint8_t *p = nvmField (name);
+  int size;
+  uint8_t *p = nvmField (name, &size);
   if (!p) return -1;
-  *value = (uint16_t)(p[0] | (p[1] << 8));
+  *value = (uint16_t)(size == 2 ? p[0] | (p[1] << 8) : p[0]);
   return 0;
 }
 
