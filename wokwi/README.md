@@ -32,10 +32,18 @@ The resistances and voltages are defined at the top of `pump.chip.c`. To try the
 
 ## Building the Chip
 
-Only needed after changing `pump.chip.c`: the compiled `pump.chip.wasm` is part of the repository. With [wokwi-cli](https://github.com/wokwi/wokwi-cli):
+Only needed after changing `pump.chip.c`: the compiled `pump.chip.wasm` is part of the repository. Install [wokwi-cli](https://github.com/wokwi/wokwi-cli) once:
+
+```sh
+curl -L https://wokwi.com/ci/install.sh | sh
+```
+
+Compile the chip from the project root, then restart the simulation:
 
 ```sh
 wokwi-cli chip compile wokwi/pump.chip.c
 ```
 
 The first call downloads the compiler (WASI SDK) to `~/.wokwi` and `wokwi-api.h` to this folder (gitignored). No Wokwi token is needed.
+
+`make` does not rebuild the chip: always commit `pump.chip.c` and `pump.chip.wasm` together.
